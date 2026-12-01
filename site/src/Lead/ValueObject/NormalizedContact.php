@@ -43,4 +43,18 @@ final readonly class NormalizedContact
 
         return new self(mb_strtolower($raw), ContactType::OTHER);
     }
+
+    /**
+     * Ссылка для связи в один клик: звонок, письмо или чат в Telegram.
+     * Нераспознанный контакт ссылкой не становится.
+     */
+    public function href(): ?string
+    {
+        return match ($this->type) {
+            ContactType::PHONE => 'tel:'.$this->value,
+            ContactType::EMAIL => 'mailto:'.$this->value,
+            ContactType::TELEGRAM => 'https://t.me/'.ltrim($this->value, '@'),
+            ContactType::OTHER => null,
+        };
+    }
 }

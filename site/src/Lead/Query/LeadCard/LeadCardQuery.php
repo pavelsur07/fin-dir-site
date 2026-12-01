@@ -10,6 +10,8 @@ use App\Lead\Exception\LeadNotFound;
 use App\Lead\ValueObject\ContactType;
 use App\Lead\ValueObject\LeadAttribution;
 use App\Lead\ValueObject\LeadStatus;
+use App\Lead\ValueObject\NextContactDue;
+use App\Lead\ValueObject\NormalizedContact;
 use Doctrine\ORM\EntityManagerInterface;
 
 final class LeadCardQuery
@@ -20,7 +22,10 @@ final class LeadCardQuery
     {
     }
 
-    public function get(int $id): LeadCard
+    /**
+     * @param \DateTimeImmutable $now текущее время: от него считается срочность следующего контакта
+     */
+    public function get(int $id, \DateTimeImmutable $now): LeadCard
     {
         /** @var array<string, mixed>|null $row */
         $row = $this->entityManager->createQueryBuilder()
@@ -95,6 +100,8 @@ final class LeadCardQuery
             $row['crmLeadId'] ?? null,
             $row['crmExportedAt'] ?? null,
             $row['crmExportError'] ?? null,
+            new NormalizedContact((string) $row['contactNormalized'], $row['contactType'])->href(),
+            NextContactDue::of($row['nextContactAt'] ?? null, $row['status'], $now),
         );
     }
 

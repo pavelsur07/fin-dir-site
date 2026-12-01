@@ -17,6 +17,20 @@ enum LeadStatus: string
         return self::SPAM !== $this && null === $notifiedAt;
     }
 
+    /** С обращением ещё работают: для него имеет смысл запланированный контакт. */
+    public function isOpen(): bool
+    {
+        return \in_array($this, self::open(), true);
+    }
+
+    /**
+     * @return list<self>
+     */
+    public static function open(): array
+    {
+        return [self::NEW, self::IN_PROGRESS, self::QUALIFIED];
+    }
+
     public function label(): string
     {
         return match ($this) {

@@ -17,4 +17,9 @@ final class LeadStatusTest extends TestCase
             self::assertFalse($status->needsNotification($sentAt), $status->value);
         }
     }
+
+    public function testOnlyStatusesInWorkAreOpen(): void
+    {
+        self::assertSame([LeadStatus::NEW, LeadStatus::IN_PROGRESS, LeadStatus::QUALIFIED], array_values(array_filter(LeadStatus::cases(), static fn (LeadStatus $status): bool => $status->isOpen())));
+    }
 }

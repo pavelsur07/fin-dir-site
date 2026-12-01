@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Lead\Integration;
 
 use App\Lead\Entity\Lead;
+use App\Lead\Query\LeadCard\LeadCard;
 use App\Lead\Query\LeadCard\LeadCardQuery;
 use App\Tests\Lead\Builder\LeadBuilder;
 use Doctrine\ORM\EntityManagerInterface;
@@ -24,7 +25,7 @@ final class LeadCardQueryTest extends KernelTestCase
             ], '1758600000123456789')
             ->build();
 
-        $card = self::getContainer()->get(LeadCardQuery::class)->get($this->persist($lead));
+        $card = $this->card($this->persist($lead));
 
         self::assertSame('yandex', $card->firstTouch['source'] ?? null);
         self::assertSame(['channel' => 'organic'], $card->lastTouch);
@@ -40,12 +41,12 @@ final class LeadCardQueryTest extends KernelTestCase
             ->withAttribution(['first' => ['ts' => (new \DateTimeImmutable('2026-09-01 20:00:00'))->getTimestamp(), 'channel' => 'direct']])
             ->build();
 
-        self::assertSame(0, self::getContainer()->get(LeadCardQuery::class)->get($this->persist($lead))->daysToLead);
+        self::assertSame(0, $this->card($this->persist($lead))->daysToLead);
     }
 
     public function testLeadWithoutAttributionHasEmptySource(): void
     {
-        $card = self::getContainer()->get(LeadCardQuery::class)->get($this->persist(LeadBuilder::aLead()->build()));
+        $card = $this->card($this->persist(LeadBuilder::aLead()->build()));
 
         self::assertNull($card->firstTouch);
         self::assertNull($card->lastTouch);
@@ -56,8 +57,8 @@ final class LeadCardQueryTest extends KernelTestCase
 
     public function testCardProjectsNotificationNeedAndUnknownSpamReason(): void
     {
-        $pending = self::getContainer()->get(LeadCardQuery::class)->get($this->persist(LeadBuilder::aLead()->withSubmissionId('10000000-0000-4000-8000-000000000001')->build()));
-        $spam = self::getContainer()->get(LeadCardQuery::class)->get($this->persist(LeadBuilder::aLead()->withSubmissionId('10000000-0000-4000-8000-000000000002')->spam('unexpected')->build()));
+        $pending = $this->card($this->persist(LeadBuilder::aLead()->withSubmissionId('10000000-0000-4000-8000-000000000001')->build()));
+        $spam = $this->card($this->persist(LeadBuilder::aLead()->withSubmissionId('10000000-0000-4000-8000-000000000002')->spam('unexpected')->build()));
 
         self::assertTrue($pending->needsNotification);
         self::assertFalse($spam->needsNotification);
@@ -72,5 +73,10 @@ final class LeadCardQueryTest extends KernelTestCase
         $entityManager->clear();
 
         return (int) $lead->id();
+    }
+
+    private function card(int $id): LeadCard
+    {
+        return self::getContainer()->get(LeadCardQuery::class)->get($id, new \DateTimeImmutable('2026-10-10 12:00'));
     }
 }
