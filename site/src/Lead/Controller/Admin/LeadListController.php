@@ -11,6 +11,7 @@ use App\Lead\Service\LeadNotificationSender;
 use App\Lead\ValueObject\LeadFormCatalog;
 use App\Lead\ValueObject\LeadStatus;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -21,7 +22,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class LeadListController extends AbstractController
 {
     #[Route('/admin/leads', name: 'admin_lead_list', methods: ['GET'])]
-    public function __invoke(Request $request, AdminLeadListQuery $query, AdminLeadCountsQuery $counts, LeadNotificationSender $notifications): Response
+    public function __invoke(Request $request, AdminLeadListQuery $query, AdminLeadCountsQuery $counts, LeadNotificationSender $notifications, ClockInterface $clock): Response
     {
         $form = $request->query->getString('form') ?: null;
         if (null !== $form && !LeadFormCatalog::has($form)) {
@@ -36,10 +37,13 @@ final class LeadListController extends AbstractController
             $request->query->getBoolean('due'),
         );
 
+        // Query получает время аргументом (PATTERNS.md): «сегодня» одно для списка и счётчиков.
+        $now = $clock->now();
+
         return $this->render('admin/leads/list.html.twig', [
-            'pager' => $query->paginate($criteria),
+            'pager' => $query->paginate($criteria, $now),
             'criteria' => $criteria,
-            'counts' => $counts->get(),
+            'counts' => $counts->get($now),
             'statuses' => LeadStatus::cases(),
             'forms' => LeadFormCatalog::all(),
             'notifications_enabled' => $notifications->isEnabled(),

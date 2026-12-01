@@ -10,7 +10,6 @@ use App\Lead\ValueObject\LeadStatus;
 use App\Tests\Lead\Builder\LeadBuilder;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Clock\MockClock;
 
 final class AdminLeadCountsQueryTest extends KernelTestCase
 {
@@ -29,7 +28,7 @@ final class AdminLeadCountsQueryTest extends KernelTestCase
         }
         $entityManager->flush();
 
-        $counts = new AdminLeadCountsQuery($entityManager, new MockClock('2026-10-10 23:59:00'))->get();
+        $counts = self::getContainer()->get(AdminLeadCountsQuery::class)->get(new \DateTimeImmutable('2026-10-10 23:59:00'));
 
         self::assertSame(6, $counts->total);
         self::assertSame(2, $counts->due);

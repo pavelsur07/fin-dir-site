@@ -7,20 +7,17 @@ namespace App\Lead\Query\AdminLeadCounts;
 use App\Lead\Entity\Lead;
 use App\Lead\ValueObject\LeadStatus;
 use Doctrine\ORM\EntityManagerInterface;
-use Psr\Clock\ClockInterface;
 
 /**
  * Одна агрегирующая выборка: число обращений по статусам и число контактов «на сегодня».
  */
 final class AdminLeadCountsQuery
 {
-    public function __construct(
-        private readonly EntityManagerInterface $entityManager,
-        private readonly ClockInterface $clock,
-    ) {
+    public function __construct(private readonly EntityManagerInterface $entityManager)
+    {
     }
 
-    public function get(): AdminLeadCounts
+    public function get(\DateTimeImmutable $now): AdminLeadCounts
     {
         /** @var list<array{status: LeadStatus|string, total: int|string, due: int|string|null}> $rows */
         $rows = $this->entityManager->createQueryBuilder()
@@ -28,7 +25,7 @@ final class AdminLeadCountsQuery
             ->addSelect('SUM(CASE WHEN l.nextContactAt < :tomorrow AND l.status IN (:open) THEN 1 ELSE 0 END) AS due')
             ->from(Lead::class, 'l')
             ->groupBy('l.status')
-            ->setParameter('tomorrow', $this->clock->now()->setTime(0, 0)->modify('+1 day'))
+            ->setParameter('tomorrow', $now->setTime(0, 0)->modify('+1 day'))
             ->setParameter('open', LeadStatus::open())
             ->getQuery()
             ->getArrayResult();

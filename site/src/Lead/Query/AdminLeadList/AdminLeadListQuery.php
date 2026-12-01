@@ -13,20 +13,17 @@ use Pagerfanta\Adapter\TransformingAdapter;
 use Pagerfanta\Doctrine\ORM\QueryAdapter;
 use Pagerfanta\Pagerfanta;
 use Pagerfanta\PagerfantaInterface;
-use Psr\Clock\ClockInterface;
 
 final class AdminLeadListQuery
 {
-    public function __construct(
-        private readonly EntityManagerInterface $entityManager,
-        private readonly ClockInterface $clock,
-    ) {
+    public function __construct(private readonly EntityManagerInterface $entityManager)
+    {
     }
 
     /**
      * @return PagerfantaInterface<AdminLeadListItem>
      */
-    public function paginate(AdminLeadListCriteria $criteria): PagerfantaInterface
+    public function paginate(AdminLeadListCriteria $criteria, \DateTimeImmutable $now): PagerfantaInterface
     {
         $queryBuilder = $this->entityManager->createQueryBuilder()
             ->select(\sprintf(
@@ -34,7 +31,6 @@ final class AdminLeadListQuery
                 AdminLeadListItem::class,
             ))
             ->from(Lead::class, 'l');
-        $now = $this->clock->now();
 
         if ($criteria->due) {
             // Сначала самые давние: просроченный контакт важнее сегодняшнего.

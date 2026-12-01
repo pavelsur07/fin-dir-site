@@ -13,19 +13,19 @@ use App\Lead\ValueObject\LeadStatus;
 use App\Lead\ValueObject\NextContactDue;
 use App\Lead\ValueObject\NormalizedContact;
 use Doctrine\ORM\EntityManagerInterface;
-use Psr\Clock\ClockInterface;
 
 final class LeadCardQuery
 {
     private const int SAME_CONTACT_LIMIT = 20;
 
-    public function __construct(
-        private readonly EntityManagerInterface $entityManager,
-        private readonly ClockInterface $clock,
-    ) {
+    public function __construct(private readonly EntityManagerInterface $entityManager)
+    {
     }
 
-    public function get(int $id): LeadCard
+    /**
+     * @param \DateTimeImmutable $now текущее время: от него считается срочность следующего контакта
+     */
+    public function get(int $id, \DateTimeImmutable $now): LeadCard
     {
         /** @var array<string, mixed>|null $row */
         $row = $this->entityManager->createQueryBuilder()
@@ -101,7 +101,7 @@ final class LeadCardQuery
             $row['crmExportedAt'] ?? null,
             $row['crmExportError'] ?? null,
             new NormalizedContact((string) $row['contactNormalized'], $row['contactType'])->href(),
-            NextContactDue::of($row['nextContactAt'] ?? null, $row['status'], $this->clock->now()),
+            NextContactDue::of($row['nextContactAt'] ?? null, $row['status'], $now),
         );
     }
 
