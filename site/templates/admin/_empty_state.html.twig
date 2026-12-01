@@ -1,0 +1,7 @@
+{# Пустой список. Вход: text; action ({label, href}) -- необязательно. #}
+<div class="grid max-w-container justify-items-start gap-4 rounded-lg border bg-white p-6" data-admin-empty>
+    <p>{{ text }}</p>
+    {% if action|default(null) %}
+        {% include 'admin/_button.html.twig' with {label: action.label, href: action.href} only %}
+    {% endif %}
+</div>

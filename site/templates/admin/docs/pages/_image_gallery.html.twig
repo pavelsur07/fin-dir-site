@@ -12,7 +12,7 @@
                 {% else %}
                     <label class="grid gap-2">
                         Markdown для вставки
-                        <input class="w-full min-h-control-touch rounded-md border border-border-strong px-3" readonly value="![Описание снимка](doc-image:{{ image.id }})">
+                        <input class="admin-field w-full" readonly value="![Описание снимка](doc-image:{{ image.id }})">
                     </label>
                 {% endif %}
                 {% if not image.referenced %}

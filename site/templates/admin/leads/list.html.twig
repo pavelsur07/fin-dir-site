@@ -3,33 +3,33 @@
 {% block title %}Обращения{% endblock %}
 
 {% block body %}
-    <div class="mb-4 flex flex-wrap items-start gap-2">
-        <h1 class="min-w-0 type-t2-article">Обращения</h1>
-    </div>
+    {% include 'admin/_page_header.html.twig' with {title: 'Обращения'} only %}
 
-    {% for message in app.flashes('error') %}<p class="rounded-lg border border-error-border bg-error-bg p-4 text-error" role="alert">{{ message }}</p>{% endfor %}
-
-    <form class="mb-4 flex flex-wrap gap-4" method="get" action="{{ path('admin_lead_list') }}">
-        <label class="grid gap-1 font-medium">Статус
-            <select class="min-h-control-touch rounded-md border border-border-strong bg-white px-3 py-2 type-t5" name="status">
+    <form class="mb-6 flex flex-wrap items-end gap-4" method="get" action="{{ path('admin_lead_list') }}">
+        <label class="mb-0 grid gap-1 font-medium">Статус
+            <select class="admin-field" name="status">
                 <option value="">Все</option>
                 {% for status in statuses %}<option value="{{ status.value }}"{{ criteria.status == status ? ' selected' }}>{{ status.label }}</option>{% endfor %}
             </select>
         </label>
-        <label class="grid gap-1 font-medium">Форма
-            <select class="min-h-control-touch rounded-md border border-border-strong bg-white px-3 py-2 type-t5" name="form">
+        <label class="mb-0 grid gap-1 font-medium">Форма
+            <select class="admin-field" name="form">
                 <option value="">Все</option>
                 {% for key, definition in forms %}<option value="{{ key }}"{{ criteria.form == key ? ' selected' }}>{{ definition.title }}</option>{% endfor %}
             </select>
         </label>
-        <label class="grid gap-1 font-medium">Поиск по имени или контакту
-            <input class="min-h-control-touch rounded-md border border-border-strong bg-white px-3 py-2 type-t5" type="search" name="q" value="{{ criteria.search }}">
+        <label class="mb-0 grid gap-1 font-medium">Поиск по имени или контакту
+            <input class="admin-field" type="search" name="q" value="{{ criteria.search }}">
         </label>
         {% include 'admin/_button.html.twig' with {label: 'Показать'} only %}
     </form>
 
     {% if pager.nbResults == 0 %}
-        <p class="max-w-container rounded-lg border bg-white p-6">Обращений не найдено.</p>
+        {% if criteria.status or criteria.form or criteria.search %}
+            {% include 'admin/_empty_state.html.twig' with {text: 'По этим условиям обращений нет.', action: {label: 'Сбросить фильтры', href: path('admin_lead_list')}} only %}
+        {% else %}
+            {% include 'admin/_empty_state.html.twig' with {text: 'Обращений пока нет. Они появятся здесь после отправки форм на сайте.'} only %}
+        {% endif %}
     {% else %}
         {% set token = csrf_token('lead-admin') %}
         {# Куда вернуться после действия из меню: тот же список с фильтрами. Удаление и смена
@@ -38,34 +38,34 @@
         {% set list_url = app.request.requestUri %}
         {% set list_url_first_page = path('admin_lead_list', app.request.query.all|filter((value, key) => key != 'page')) %}
         <div class="overflow-x-auto">
-            <table class="w-full border-collapse border bg-white type-t6">
+            <table class="admin-table">
                 <thead>
                 <tr>
-                    <th class="border-b border-border-subtle px-3 py-2 text-left font-semibold" scope="col">№</th>
-                    <th class="border-b border-border-subtle px-3 py-2 text-left font-semibold" scope="col">Дата</th>
-                    <th class="border-b border-border-subtle px-3 py-2 text-left font-semibold" scope="col">Имя и контакт</th>
-                    <th class="border-b border-border-subtle px-3 py-2 text-left font-semibold" scope="col">Форма</th>
-                    <th class="border-b border-border-subtle px-3 py-2 text-left font-semibold" scope="col">Статус</th>
-                    <th class="border-b border-border-subtle px-3 py-2 text-left font-semibold" scope="col">Контакт запланирован</th>
-                    <th class="border-b border-border-subtle px-3 py-2 text-left font-semibold" scope="col">Действия</th>
+                    <th scope="col">№</th>
+                    <th scope="col">Дата</th>
+                    <th scope="col">Имя и контакт</th>
+                    <th scope="col">Форма</th>
+                    <th scope="col">Статус</th>
+                    <th scope="col">Контакт запланирован</th>
+                    <th scope="col">Действия</th>
                 </tr>
                 </thead>
                 <tbody>
                 {% for lead in pager.currentPageResults %}
                     <tr>
-                        <td class="border-b border-border-subtle px-3 py-2 align-top"><a class="text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus" href="{{ path('admin_lead_show', {id: lead.id}) }}">{{ lead.id }}</a></td>
-                        <td class="border-b border-border-subtle px-3 py-2 align-top">{{ lead.createdAt|date('d.m.Y H:i') }}</td>
-                        <td class="admin-cell-text border-b border-border-subtle px-3 py-2 align-top">
-                            <a class="text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus" href="{{ path('admin_lead_show', {id: lead.id}) }}">{{ lead.name }}</a>
+                        <td><a class="admin-link" href="{{ path('admin_lead_show', {id: lead.id}) }}">{{ lead.id }}</a></td>
+                        <td>{{ lead.createdAt|date('d.m.Y H:i') }}</td>
+                        <td class="admin-cell-text">
+                            <a class="admin-link" href="{{ path('admin_lead_show', {id: lead.id}) }}">{{ lead.name }}</a>
                             <div class="type-t6 text-fg-secondary">{{ lead.contact }}</div>
                         </td>
-                        <td class="border-b border-border-subtle px-3 py-2 align-top">{{ forms[lead.formKey].title ?? lead.formKey }}</td>
-                        <td class="border-b border-border-subtle px-3 py-2 align-top">
-                            <span class="inline-block rounded-full px-2 py-1 type-t7 font-semibold {{ lead.status.value == 'new' ? 'bg-accent-fill text-white' : (lead.status.value == 'qualified' ? 'bg-success-bg text-success' : 'bg-surface-muted text-fg-secondary') }}">{{ lead.status.label }}</span>
+                        <td>{{ forms[lead.formKey].title ?? lead.formKey }}</td>
+                        <td>
+                            {% include 'admin/_status_badge.html.twig' with {label: lead.status.label, tone: lead.status.value == 'new' ? 'accent' : (lead.status.value == 'qualified' ? 'success' : 'neutral')} only %}
                             {% if lead.needsNotification %}<div class="type-t6 text-fg-secondary">без уведомления</div>{% endif %}
                         </td>
-                        <td class="border-b border-border-subtle px-3 py-2 align-top">{{ lead.nextContactAt ? lead.nextContactAt|date('d.m.Y') : '—' }}</td>
-                        <td class="border-b border-border-subtle px-3 py-2 align-top">
+                        <td>{{ lead.nextContactAt ? lead.nextContactAt|date('d.m.Y') : '—' }}</td>
+                        <td>
                             {% embed 'admin/_row_menu.html.twig' with {menu_id: 'lead-actions-' ~ lead.id, menu_label: 'Действия: обращение №' ~ lead.id, lead: lead, statuses: statuses, token: token, criteria: criteria, list_url: list_url, list_url_first_page: list_url_first_page, notifications_enabled: notifications_enabled} only %}
                                 {% block actions %}
                                 {% include 'admin/_menu_item.html.twig' with {label: 'Открыть', href: path('admin_lead_show', {id: lead.id})} only %}
