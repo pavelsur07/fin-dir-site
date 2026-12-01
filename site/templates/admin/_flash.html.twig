@@ -1,0 +1,8 @@
+{# Сообщения после действия. Вход: type (success | error), messages.
+   Без JS сообщение остаётся на странице; flash.js показывает кнопку «Закрыть». #}
+{% for message in messages %}
+    <div class="mb-4 flex max-w-container items-start gap-4 rounded-lg border p-4 {{ type == 'error' ? 'border-error-border bg-error-bg text-error' : 'border-success-border bg-success-bg text-success' }}" role="{{ type == 'error' ? 'alert' : 'status' }}" data-admin-flash>
+        <p class="min-w-0 flex-1">{{ message }}</p>
+        <button class="inline-flex min-h-control-touch min-w-control-touch shrink-0 items-center justify-center rounded-md type-t6 font-semibold hover:bg-white focus-visible:shadow-focus" type="button" data-admin-flash-close aria-label="Закрыть сообщение" hidden>✕</button>
+    </div>
+{% endfor %}

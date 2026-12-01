@@ -4,13 +4,11 @@
 
 {% block body %}
     {% set token = csrf_token('lead-admin') %}
-    <div class="mb-4 flex flex-wrap items-start gap-2">
-        <h1 class="min-w-0 type-t2-article">Обращение №{{ lead.id }}</h1>
-        <span class="inline-block rounded-full px-2 py-1 type-t7 font-semibold {{ lead.status.value == 'new' ? 'bg-accent-fill text-white' : (lead.status.value == 'qualified' ? 'bg-success-bg text-success' : 'bg-surface-muted text-fg-secondary') }}">{{ lead.status.label }}</span>
-    </div>
-    <p><a class="text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus" href="{{ path('admin_lead_list') }}">← Все обращения</a></p>
-
-    {% for message in app.flashes('error') %}<p class="rounded-lg border border-error-border bg-error-bg p-4 text-error" role="alert">{{ message }}</p>{% endfor %}
+    {% include 'admin/_page_header.html.twig' with {
+        title: 'Обращение №' ~ lead.id,
+        back: {label: 'Все обращения', href: path('admin_lead_list')},
+        badge: {label: lead.status.label, tone: lead.status.value == 'new' ? 'accent' : (lead.status.value == 'qualified' ? 'success' : 'neutral')},
+    } only %}
 
     <div class="max-w-container rounded-lg border bg-white p-4 md:p-6">
         <dl class="grid gap-2 md:grid-cols-2">
@@ -55,7 +53,7 @@
                 {% elseif not lead.crmAllowed %}
                     не передаётся: {{ lead.status.value == 'spam' ? 'спам' : 'согласие этой версии не разрешает передачу в CRM' }}
                 {% elseif not crm_enabled %}
-                    передача выключена (<a class="text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus" href="{{ path('admin_settings_bitrix24') }}">настройки</a>)
+                    передача выключена (<a class="admin-link" href="{{ path('admin_settings_bitrix24') }}">настройки</a>)
                 {% else %}
                     не передано{% if lead.crmExportErrorLabel %}: {{ lead.crmExportErrorLabel }}{% endif %}
                     <form method="post" action="{{ path('admin_lead_crm_export', {id: lead.id}) }}" class="inline ml-2">
@@ -73,13 +71,13 @@
         <input type="hidden" name="version" value="{{ lead.version }}">
         <div class="mb-4">
             <label class="grid gap-1 font-medium" for="lead-status">Статус</label>
-            <select class="min-h-control-touch rounded-md border border-border-strong bg-white px-3 py-2 type-t5" id="lead-status" name="status">
+            <select class="admin-field" id="lead-status" name="status">
                 {% for status in statuses %}<option value="{{ status.value }}"{{ lead.status == status ? ' selected' }}>{{ status.label }}</option>{% endfor %}
             </select>
         </div>
         <div class="mb-4">
             <label class="grid gap-1 font-medium" for="lead-next-contact">Следующий контакт</label>
-            <input class="min-h-control-touch rounded-md border border-border-strong bg-white px-3 py-2 type-t5" id="lead-next-contact" type="date" name="next_contact_at" value="{{ lead.nextContactAt ? lead.nextContactAt|date('Y-m-d') }}">
+            <input class="admin-field" id="lead-next-contact" type="date" name="next_contact_at" value="{{ lead.nextContactAt ? lead.nextContactAt|date('Y-m-d') }}">
         </div>
         {% include 'admin/_button.html.twig' with {label: 'Сохранить', variant: 'primary'} only %}
     </form>
@@ -89,7 +87,7 @@
         <input type="hidden" name="_token" value="{{ token }}">
         <div class="mb-4">
             <label class="grid gap-1 font-medium" for="lead-note">Новая заметка</label>
-            <textarea class="w-full rounded-md border border-border-strong bg-white px-3 py-2 type-t5" id="lead-note" name="text" rows="3" required maxlength="5000"></textarea>
+            <textarea class="admin-field w-full" id="lead-note" name="text" rows="3" required maxlength="5000"></textarea>
         </div>
         {% include 'admin/_button.html.twig' with {label: 'Добавить заметку'} only %}
     </form>
@@ -103,7 +101,7 @@
         <h2 class="mb-3 mt-8 type-t3">Другие обращения с этим контактом</h2>
         <ul>
             {% for other in lead.sameContact %}
-                <li><a class="text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus" href="{{ path('admin_lead_show', {id: other.id}) }}">№{{ other.id }}</a> от {{ other.createdAt|date('d.m.Y') }} — {{ other.status.label }}</li>
+                <li><a class="admin-link" href="{{ path('admin_lead_show', {id: other.id}) }}">№{{ other.id }}</a> от {{ other.createdAt|date('d.m.Y') }} — {{ other.status.label }}</li>
             {% endfor %}
         </ul>
     {% endif %}
@@ -114,7 +112,7 @@
         <p class="mb-4 type-t6 text-fg-secondary">Удаляет обращение и заметки без возможности восстановления. В журнал уничтожения записываются номер, дата и основание — без имени и контакта.</p>
         <div class="mb-4">
             <label class="grid gap-1 font-medium" for="lead-erasure-reason">Основание</label>
-            <select class="min-h-control-touch rounded-md border border-border-strong bg-white px-3 py-2 type-t5" id="lead-erasure-reason" name="reason" required>
+            <select class="admin-field" id="lead-erasure-reason" name="reason" required>
                 <option value="" disabled selected>Выберите основание</option>
                 {% for reason in erasure_reasons %}<option value="{{ reason.value }}">{{ reason.label }}</option>{% endfor %}
             </select>

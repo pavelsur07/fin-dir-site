@@ -3,9 +3,9 @@
 {% block title %}Предпросмотр{% endblock %}
 
 {% block body %}
-    <div class="mb-4 flex flex-wrap gap-2">
-        <a class="text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus" href="{{ path('admin_post_edit', {id: post.id}) }}">← К редактированию</a>
-        <span class="inline-block rounded-full px-2 py-1 type-t7 font-semibold {{ post.status.value == 'published' ? 'bg-success-bg text-success' : 'bg-surface-muted text-fg-secondary' }}">{{ post.status.label }}</span>
+    <div class="mb-4 flex flex-wrap items-center gap-4">
+        <a class="admin-link" href="{{ path('admin_post_edit', {id: post.id}) }}">← К редактированию</a>
+        {% include 'admin/_status_badge.html.twig' with {label: post.status.label, tone: post.status.value == 'published' ? 'success' : 'neutral'} only %}
     </div>
 
     <article class="max-w-measure rounded-lg border bg-white p-6">

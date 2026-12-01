@@ -1,0 +1,15 @@
+{# Вкладки-фильтры списка: обычные ссылки, состояние -- в query-параметрах URL.
+   Вход: label (подпись группы для дикторов и на экране), items: list<{label, href, current, count?}>. #}
+<nav class="flex flex-wrap items-center gap-2" aria-label="{{ label }}" data-admin-filter-tabs>
+    <span class="type-t6 text-fg-secondary" aria-hidden="true">{{ label }}:</span>
+    <ul class="flex flex-wrap gap-2">
+        {% for item in items %}
+            <li>
+                <a class="inline-flex min-h-control-touch items-center gap-2 rounded-full border px-4 py-2 type-t6 font-semibold no-underline transition-colors focus-visible:shadow-focus {{ item.current ? 'border-navy-900 bg-navy-900 text-white' : 'border-border-strong bg-white text-fg hover:bg-surface-muted' }}" href="{{ item.href }}"{{ item.current ? ' aria-current="true"' }}>
+                    {{- item.label -}}
+                    {% if item.count is defined and item.count is not null %}<span class="tabular-nums {{ item.current ? 'text-white' : 'text-fg-secondary' }}">{{ item.count }}</span>{% endif %}
+                </a>
+            </li>
+        {% endfor %}
+    </ul>
+</nav>

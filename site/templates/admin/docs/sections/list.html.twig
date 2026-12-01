@@ -1,8 +1,26 @@
 {% extends 'admin/layout.html.twig' %}
 {% block title %}Разделы документации{% endblock %}
 {% block body %}
-<h1 class="mb-4 type-t2-article">Разделы документации</h1>
-<div class="mb-6 flex flex-wrap gap-4">{% include 'admin/_button.html.twig' with {label: 'Новый раздел', href: path('admin_doc_section_new')} only %}<a class="text-accent underline" href="{{ path('admin_doc_pages') }}">Страницы документации</a></div>
-<ul class="space-y-4">{% for section in pager.currentPageResults %}<li><a class="text-accent underline" href="{{ path('admin_doc_section_edit', {id: section.id}) }}">{{ section.title }}</a> · порядок {{ section.position }}</li>{% else %}<li>Создайте первый раздел.</li>{% endfor %}</ul>
-{{ pagerfanta(pager, {omitFirstPage: true}) }}
+    {% embed 'admin/_page_header.html.twig' with {title: 'Разделы документации', back: {label: 'Документация', href: path('admin_doc_pages')}, primary: {label: 'Новый раздел', href: path('admin_doc_section_new')}} only %}{% endembed %}
+
+    {% if pager.nbResults == 0 %}
+        {% include 'admin/_empty_state.html.twig' with {text: 'Создайте первый раздел.', action: {label: 'Новый раздел', href: path('admin_doc_section_new')}} only %}
+    {% else %}
+        <div class="overflow-x-auto">
+            <table class="admin-table">
+                <thead><tr><th scope="col">Раздел</th><th scope="col">Порядок</th></tr></thead>
+                <tbody>
+                {% for section in pager.currentPageResults %}
+                    <tr>
+                        <td class="admin-cell-text"><a class="admin-link" href="{{ path('admin_doc_section_edit', {id: section.id}) }}">{{ section.title }}</a></td>
+                        <td class="tabular-nums">{{ section.position }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if pager.haveToPaginate %}
+            <nav class="mt-4 flex flex-wrap gap-2" aria-label="Страницы">{{ pagerfanta(pager, {omitFirstPage: true}) }}</nav>
+        {% endif %}
+    {% endif %}
 {% endblock %}

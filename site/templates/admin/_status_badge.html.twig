@@ -1,0 +1,9 @@
+{# Бейдж статуса. Вход: label, tone (success | accent | error | neutral, по умолчанию neutral).
+   Классы -- полными строками: имя класса не собирается из переменной. #}
+{% set badge_tones = {
+    success: 'bg-success-bg text-success',
+    accent: 'bg-accent-fill text-white',
+    error: 'bg-error-bg text-error',
+    neutral: 'bg-surface-muted text-fg-secondary',
+} %}
+<span class="inline-block rounded-full px-2 py-1 type-t7 font-semibold {{ badge_tones[tone|default('neutral')] ?? badge_tones.neutral }}">{{ label }}</span>

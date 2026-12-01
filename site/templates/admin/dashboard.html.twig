@@ -2,11 +2,22 @@
 
 {% block title %}Панель{% endblock %}
 
+{# Этап 1 плана docs/plan/Stage_Admin_UX.md: разделы карточками. Счётчики «Сегодня» -- этап 4. #}
 {% block body %}
-    <h1 class="mb-6 type-t2-article">Панель контент-менеджера</h1>
-    <ul>
-        <li><a class="text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus" href="{{ path('admin_post_list') }}">Публикации</a> — статьи блога «Газета».</li>
-        <li><a class="text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus" href="{{ path('admin_case_list') }}">Кейсы</a> — страница «Кейсы» на сайте.</li>
-        <li><a class="text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus" href="{{ path('admin_lead_list') }}">Обращения</a> — заявки с форм сайта.</li>
+    {% include 'admin/_page_header.html.twig' with {title: 'Панель контент-менеджера'} only %}
+    <ul class="grid max-w-container gap-4 md:grid-cols-2">
+        {% for item in [
+            {label: 'Обращения', text: 'Заявки с форм сайта: статус, следующий контакт, заметки.', href: path('admin_lead_list')},
+            {label: 'Публикации', text: 'Статьи блога «Газета».', href: path('admin_post_list')},
+            {label: 'Кейсы', text: 'Страница «Кейсы» на сайте.', href: path('admin_case_list')},
+            {label: 'Документация', text: 'База знаний docs.vashfindir.ru.', href: path('admin_doc_pages')},
+        ] %}
+            <li>
+                <a class="grid h-full gap-1 rounded-lg border bg-white p-6 no-underline transition-colors hover:bg-surface-muted focus-visible:shadow-focus" href="{{ item.href }}">
+                    <span class="type-t3 text-fg">{{ item.label }}</span>
+                    <span class="type-t6 text-fg-secondary">{{ item.text }}</span>
+                </a>
+            </li>
+        {% endfor %}
     </ul>
 {% endblock %}

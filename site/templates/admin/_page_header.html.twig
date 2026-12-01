@@ -1,0 +1,22 @@
+{# Шапка страницы админки: ссылка назад, заголовок, бейдж статуса и действия.
+   Вход: title; back ({label, href}) -- необязательно; badge ({label, tone}) -- необязательно;
+   primary ({label, href}) -- главное действие ссылкой.
+   Действия-формы (смена статуса) передаются через embed в блоке actions. #}
+<header class="mb-6 grid gap-3" data-admin-page-header>
+    {% if back|default(null) %}
+        <a class="justify-self-start rounded-xs type-t6 text-fg-secondary no-underline hover:text-fg hover:underline focus-visible:shadow-focus" href="{{ back.href }}">← {{ back.label }}</a>
+    {% endif %}
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 class="min-w-0 type-t2-article">{{ title }}</h1>
+        {% if badge|default(null) %}
+            {% include 'admin/_status_badge.html.twig' with {label: badge.label, tone: badge.tone|default('neutral')} only %}
+        {% endif %}
+        {% if primary|default(null) %}
+            <div class="ml-auto">{% include 'admin/_button.html.twig' with {label: primary.label, href: primary.href, variant: 'primary'} only %}</div>
+        {% endif %}
+    </div>
+    {% set header_actions %}{% block actions %}{% endblock %}{% endset %}
+    {% if header_actions|trim is not empty %}
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">{{ header_actions }}</div>
+    {% endif %}
+</header>

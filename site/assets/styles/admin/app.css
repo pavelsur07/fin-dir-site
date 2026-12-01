@@ -47,6 +47,12 @@
     height: 1.25rem;
     flex-shrink: 0;
   }
+  /* Общие элементы разделов: одна строка классов вместо повторения в каждом шаблоне. */
+  .admin-link { @apply rounded-xs text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus; }
+  .admin-field { @apply rounded-md border border-border-strong bg-white px-3 py-2 type-t5; }
+  .admin-table { @apply w-full border-collapse border bg-white type-t6; }
+  .admin-table :where(th) { @apply border-b border-border-subtle px-3 py-2 text-left align-bottom font-semibold; }
+  .admin-table :where(td) { @apply border-b border-border-subtle px-3 py-2 align-top; }
   .admin-checkbox { display: flex; align-items: center; gap: 0.5rem; }
   .admin-content .admin-checkbox label {
     display: flex;

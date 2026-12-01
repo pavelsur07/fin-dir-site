@@ -7,22 +7,23 @@
 {% endblock %}
 
 {% block body %}
-    <div class="mb-4 flex flex-wrap items-start gap-2">
-        <h1 class="min-w-0 type-t2-article">{{ post ? post.title : 'Новая статья' }}</h1>
-        {% if post %}
-            <span class="inline-block rounded-full px-2 py-1 type-t7 font-semibold {{ post.status.value == 'published' ? 'bg-success-bg text-success' : 'bg-surface-muted text-fg-secondary' }}">{{ post.status.label }}</span>
-        {% endif %}
-    </div>
-
-    {% if post %}
-        <div class="mb-4 flex flex-wrap items-start gap-2">
-            {% include 'admin/posts/_status_actions.html.twig' with {id: post.id, actions: status_actions} only %}
-            <a class="text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus" href="{{ path('admin_post_preview', {id: post.id}) }}">Предпросмотр</a>
-            {% if post.status.value == 'published' %}
-                <a class="text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus" href="{{ path('gazeta_post', {slug: post.slug}) }}" target="_blank" rel="noopener">Открыть на сайте</a>
+    {% embed 'admin/_page_header.html.twig' with {
+        title: post ? post.title : 'Новая статья',
+        back: {label: 'Публикации', href: path('admin_post_list')},
+        badge: post ? {label: post.status.label, tone: post.status.value == 'published' ? 'success' : 'neutral'} : null,
+        post: post,
+        status_actions: status_actions|default([]),
+    } only %}
+        {% block actions %}
+            {% if post %}
+                {% include 'admin/posts/_status_actions.html.twig' with {id: post.id, actions: status_actions} only %}
+                <a class="admin-link" href="{{ path('admin_post_preview', {id: post.id}) }}">Предпросмотр</a>
+                {% if post.status.value == 'published' %}
+                    <a class="admin-link" href="{{ path('gazeta_post', {slug: post.slug}) }}" target="_blank" rel="noopener">Открыть на сайте</a>
+                {% endif %}
             {% endif %}
-        </div>
-    {% endif %}
+        {% endblock %}
+    {% endembed %}
 
     {# Разделы формы. Одна форма и одна кнопка: вкладки только скрывают части, сохраняется всё сразу. #}
     {% set tabs = [
@@ -68,7 +69,7 @@
                             </div>
                         {% else %}
                             {{ form_label(field) }}
-                            {{ form_widget(field, {attr: field.vars.attr|merge({class: 'w-full rounded-md border border-border-strong bg-white px-3 py-2 type-t5'})}) }}
+                            {{ form_widget(field, {attr: field.vars.attr|merge({class: 'admin-field w-full'})}) }}
                         {% endif %}
                         {{ form_help(field) }}
                         {{ form_errors(field) }}

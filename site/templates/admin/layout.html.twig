@@ -1,4 +1,4 @@
-{% set admin_asset_version = '7325979e5c7c' %}
+{% set admin_asset_version = '204df1a21924' %}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -48,15 +48,16 @@
                 {% include 'admin/_nav.html.twig' with {menu: menu, route: route, counter: counter, mobile: true} only %}
             </details>
             <main class="admin-content p-4 lg:p-8" id="main" tabindex="-1">
-                {% for message in app.flashes('success') %}
-                    <p class="rounded-lg border border-success-border bg-success-bg p-4 text-success" role="status">{{ message }}</p>
-                {% endfor %}
+                {# Сообщения всех разделов выводятся здесь, а не в каждом шаблоне. #}
+                {% include 'admin/_flash.html.twig' with {type: 'error', messages: app.flashes('error')} only %}
+                {% include 'admin/_flash.html.twig' with {type: 'success', messages: app.flashes('success')} only %}
                 {% block body %}{% endblock %}
             </main>
         </div>
     </div>
 {% endblock %}
 <script src="/assets/admin/row-menus.js?v={{ admin_asset_version }}" defer></script>
+<script src="/assets/admin/flash.js?v={{ admin_asset_version }}" defer></script>
 {% block javascripts %}{% endblock %}
 </body>
 </html>
