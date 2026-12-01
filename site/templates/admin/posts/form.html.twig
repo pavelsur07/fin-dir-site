@@ -75,9 +75,11 @@
                     </figure>
                 {% endif %}
 
-                {% if tab.id == 'body' %}<div class="grid gap-6 xl:grid-cols-2">{% endif %}
+                {# Текст -- рядом с предпросмотром на всю ширину; остальные разделы -- колонкой ~720px,
+                   короткие поля (адрес и рубрика) по два в ряд. #}
+                <div class="{{ tab.id == 'body' ? 'grid gap-6 xl:grid-cols-2' : 'grid max-w-measure gap-x-4 md:grid-cols-2' }}">
                 {% for field in tab.fields %}
-                    <div class="mb-4 min-w-0">
+                    <div class="mb-4 min-w-0 {{ tab.id == 'body' or field.vars.name in ['slug', 'rubric'] ? '' : 'md:col-span-2' }}">
                         {% if 'checkbox' in field.vars.block_prefixes %}
                             <div class="admin-checkbox">
                                 {{ form_widget(field) }}
@@ -102,14 +104,14 @@
                     <div class="min-w-0" data-admin-preview-panel hidden>
                         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                             <h3 class="type-t6 font-semibold">Предпросмотр</h3>
-                            <button class="inline-flex min-h-control-touch items-center justify-center rounded-md border border-navy-900 bg-surface px-5 py-2 type-t6 font-semibold text-navy-900 hover:bg-surface-muted focus-visible:shadow-focus" type="button" data-admin-preview-refresh data-url="{{ path('admin_post_preview_draft') }}" data-token="{{ csrf_token('post-preview') }}">Обновить предпросмотр</button>
+                            <button class="inline-flex min-h-control-touch items-center justify-center rounded-md border border-navy-900 bg-surface px-4 py-1 type-t6 font-semibold text-navy-900 hover:bg-surface-muted focus-visible:shadow-focus" type="button" data-admin-preview-refresh data-url="{{ path('admin_post_preview_draft') }}" data-token="{{ csrf_token('post-preview') }}">Обновить предпросмотр</button>
                         </div>
                         <div class="admin-preview min-w-0 rounded-md border border-border-subtle p-4" data-admin-preview aria-live="polite">
                             <p class="type-t6 text-fg-secondary">Нажмите «Обновить предпросмотр», чтобы увидеть текст так, как он будет выглядеть на сайте. Сохранять для этого не нужно.</p>
                         </div>
                     </div>
-                    </div>
                 {% endif %}
+                </div>
             </section>
         {% endfor %}
 

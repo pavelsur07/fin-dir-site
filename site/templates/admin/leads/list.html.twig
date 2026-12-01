@@ -105,7 +105,7 @@
                                 <select class="admin-field" id="lead-status-{{ lead.id }}" name="status" aria-label="Статус обращения №{{ lead.id }}">
                                     {% for status in statuses %}<option value="{{ status.value }}"{{ lead.status == status ? ' selected' }}>{{ status.label }}</option>{% endfor %}
                                 </select>
-                                <button class="inline-flex min-h-control-touch items-center justify-center rounded-md border border-navy-900 bg-surface px-3 py-2 type-t6 font-semibold text-navy-900 hover:bg-surface-muted focus-visible:shadow-focus" type="submit" data-admin-inline-status-submit>Применить</button>
+                                <button class="inline-flex min-h-control-touch items-center justify-center rounded-md border border-navy-900 bg-surface px-3 py-1 type-t6 font-semibold text-navy-900 hover:bg-surface-muted focus-visible:shadow-focus" type="submit" data-admin-inline-status-submit>Применить</button>
                             </form>
                             {% if lead.needsNotification %}<div class="mt-1 text-fg-secondary">без уведомления</div>{% endif %}
                         </td>
