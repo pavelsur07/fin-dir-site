@@ -5,15 +5,11 @@
 {% block body %}
     {% include 'admin/_page_header.html.twig' with {title: 'Публикации', primary: {label: 'Новая статья', href: path('admin_post_new')}} only %}
 
-    <div class="mb-6 grid gap-3">
+    <div class="mb-6">
         {% include 'admin/_filter_tabs.html.twig' with {
             label: 'Статус',
-            items: [{label: 'Все', href: path('admin_post_list', {sort: criteria.sort.value}), current: criteria.status is null}]
-                |merge(statuses|map(status => {label: status.label, href: path('admin_post_list', {status: status.value, sort: criteria.sort.value}), current: criteria.status == status})),
-        } only %}
-        {% include 'admin/_filter_tabs.html.twig' with {
-            label: 'Сортировка',
-            items: sorts|map(sort => {label: sort.label, href: path('admin_post_list', criteria.status ? {status: criteria.status.value, sort: sort.value} : {sort: sort.value}), current: criteria.sort == sort}),
+            items: [{label: 'Все', href: path('admin_post_list', {sort: criteria.sort.value}), current: criteria.status is null, count: counts.total}]
+                |merge(statuses|map(status => {label: status.label, href: path('admin_post_list', {status: status.value, sort: criteria.sort.value}), current: criteria.status == status, count: counts.of(status)})),
         } only %}
     </div>
 
@@ -24,10 +20,22 @@
             <table class="admin-table">
                 <thead>
                 <tr>
-                    <th scope="col">Заголовок</th>
-                    <th scope="col">Статус</th>
-                    <th scope="col">Изменена</th>
-                    <th scope="col">Опубликована</th>
+                    {# Сортировка -- по клику на заголовок колонки; направление задаёт AdminPostSort. #}
+                    {% set sort_header = {title: 'Заголовок', updated: 'Изменена', published: 'Опубликована'} %}
+                    {% for key in ['title', 'status', 'updated', 'published'] %}
+                        {% if key == 'status' %}
+                            <th scope="col">Статус</th>
+                        {% else %}
+                            {% set sort = sorts|filter(item => item.value == key)|first %}
+                            {% set active = criteria.sort == sort %}
+                            <th scope="col"{% if active %} aria-sort="{{ sort.direction == 'ASC' ? 'ascending' : 'descending' }}"{% endif %}>
+                                <a class="inline-flex min-h-control-touch items-center gap-1 rounded-xs no-underline hover:underline focus-visible:shadow-focus {{ active ? 'text-fg' : 'text-fg-secondary' }}" href="{{ path('admin_post_list', criteria.status ? {status: criteria.status.value, sort: sort.value} : {sort: sort.value}) }}" title="Сортировать {{ sort.label }}">
+                                    {{- sort_header[key] -}}
+                                    {% if active %}<span aria-hidden="true">{{ sort.direction == 'ASC' ? '↑' : '↓' }}</span>{% endif %}
+                                </a>
+                            </th>
+                        {% endif %}
+                    {% endfor %}
                     <th scope="col">Действия</th>
                 </tr>
                 </thead>
@@ -51,6 +59,7 @@
                             {% embed 'admin/_row_menu.html.twig' with {menu_id: 'post-actions-' ~ post.id, menu_label: 'Действия: ' ~ post.title, post: post, status_actions: status_actions} only %}
                                 {% block actions %}
                                 {% include 'admin/_menu_item.html.twig' with {label: 'Редактировать', href: path('admin_post_edit', {id: post.id})} only %}
+                                {% include 'admin/_menu_item.html.twig' with {label: 'Предпросмотр', href: path('admin_post_preview', {id: post.id})} only %}
                                 {% include 'admin/posts/_status_actions.html.twig' with {id: post.id, actions: status_actions[post.status.value], back: 'list', as_menu: true} only %}
                                 {% endblock %}
                             {% endembed %}
