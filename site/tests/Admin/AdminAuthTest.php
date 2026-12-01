@@ -69,7 +69,7 @@ final class AdminAuthTest extends WebTestCase
         self::assertResponseRedirects('/admin');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('h1', 'Панель контент-менеджера');
+        self::assertSelectorTextContains('h1', 'Сегодня');
 
         $client->request('GET', '/admin/login');
         self::assertResponseRedirects('/admin');

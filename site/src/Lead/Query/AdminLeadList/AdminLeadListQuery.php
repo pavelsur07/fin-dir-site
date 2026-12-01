@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Lead\Query\AdminLeadList;
 
 use App\Lead\Entity\Lead;
+use App\Lead\ValueObject\LeadDeliveryIssue;
 use App\Lead\ValueObject\LeadStatus;
 use App\Lead\ValueObject\NextContactDue;
 use App\Lead\ValueObject\NormalizedContact;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
 use Pagerfanta\Adapter\TransformingAdapter;
 use Pagerfanta\Doctrine\ORM\QueryAdapter;
 use Pagerfanta\Pagerfanta;
@@ -25,12 +27,7 @@ final class AdminLeadListQuery
      */
     public function paginate(AdminLeadListCriteria $criteria, \DateTimeImmutable $now): PagerfantaInterface
     {
-        $queryBuilder = $this->entityManager->createQueryBuilder()
-            ->select(\sprintf(
-                'NEW %s(l.id, l.createdAt, l.formKey, l.name, l.contact, l.contactNormalized, l.contactType, l.status, l.nextContactAt, l.notifiedAt, l.version)',
-                AdminLeadListItem::class,
-            ))
-            ->from(Lead::class, 'l');
+        $queryBuilder = $this->select();
 
         if ($criteria->due) {
             // Сначала самые давние: просроченный контакт важнее сегодняшнего.
@@ -46,6 +43,13 @@ final class AdminLeadListQuery
 
         if (null !== $criteria->status) {
             $queryBuilder->andWhere('l.status = :status')->setParameter('status', $criteria->status);
+        }
+        if (LeadDeliveryIssue::NOTIFICATION === $criteria->issue) {
+            $queryBuilder->andWhere('l.status <> :spam AND l.notifiedAt IS NULL')->setParameter('spam', LeadStatus::SPAM);
+        } elseif (LeadDeliveryIssue::CRM === $criteria->issue) {
+            $queryBuilder
+                ->andWhere('l.status <> :spam AND l.crmExportedAt IS NULL AND l.crmExportError IS NOT NULL')
+                ->setParameter('spam', LeadStatus::SPAM);
         }
         if (null !== $criteria->form) {
             $queryBuilder->andWhere('l.formKey = :form')->setParameter('form', $criteria->form);
@@ -82,5 +86,37 @@ final class AdminLeadListQuery
         );
 
         return $pager;
+    }
+
+    /**
+     * Последние обращения для панели админки.
+     *
+     * @return list<AdminLeadListItem>
+     */
+    public function latest(int $limit, \DateTimeImmutable $now): array
+    {
+        /** @var list<AdminLeadListItem> $items */
+        $items = $this->select()
+            ->orderBy('l.createdAt', 'DESC')
+            ->addOrderBy('l.id', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+
+        foreach ($items as $item) {
+            $item->contactDue = NextContactDue::of($item->nextContactAt, $item->status, $now);
+        }
+
+        return $items;
+    }
+
+    private function select(): QueryBuilder
+    {
+        return $this->entityManager->createQueryBuilder()
+            ->select(\sprintf(
+                'NEW %s(l.id, l.createdAt, l.formKey, l.name, l.contact, l.contactNormalized, l.contactType, l.status, l.nextContactAt, l.notifiedAt, l.version)',
+                AdminLeadListItem::class,
+            ))
+            ->from(Lead::class, 'l');
     }
 }

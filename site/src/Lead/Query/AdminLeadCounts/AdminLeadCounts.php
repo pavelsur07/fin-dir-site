@@ -12,13 +12,17 @@ use App\Lead\ValueObject\LeadStatus;
 final readonly class AdminLeadCounts
 {
     /**
-     * @param array<string, int> $byStatus число обращений по значению LeadStatus
-     * @param int                $due      в работе, контакт сегодня или просрочен
+     * @param array<string, int> $byStatus   число обращений по значению LeadStatus
+     * @param int                $due        в работе, контакт сегодня или просрочен
+     * @param int                $unnotified неспам без отправленного уведомления
+     * @param int                $crmFailed  неспам, не переданный в Битрикс24 из-за ошибки
      */
     public function __construct(
         public array $byStatus,
         public int $total,
         public int $due,
+        public int $unnotified = 0,
+        public int $crmFailed = 0,
     ) {
     }
 

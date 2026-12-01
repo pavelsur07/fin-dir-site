@@ -493,6 +493,33 @@ final class AdminLeadTest extends WebTestCase
         self::assertSame($expected, $crawler->filter('[data-admin-page-header] > a')->attr('href'));
     }
 
+    public function testDeliveryIssueFilterListsOnlyFailedNonSpam(): void
+    {
+        $notified = LeadBuilder::aLead()->withSubmissionId('50000000-0000-4000-8000-000000000001')->withName('Уведомлённый')->build();
+        $notified->markNotified(new \DateTimeImmutable('2026-09-01'));
+        $crmFailed = LeadBuilder::aLead()->withSubmissionId('50000000-0000-4000-8000-000000000002')->withName('СбойCRM')->build();
+        $crmFailed->markNotified(new \DateTimeImmutable('2026-09-01'));
+        $crmFailed->markCrmExportFailed('timeout');
+        $this->persist(
+            $notified,
+            $crmFailed,
+            LeadBuilder::aLead()->withSubmissionId('50000000-0000-4000-8000-000000000003')->withName('Неуведомлённый')->build(),
+            LeadBuilder::aLead()->withSubmissionId('50000000-0000-4000-8000-000000000004')->withName('Спамер')->spam()->build(),
+        );
+        $this->logIn();
+        $names = fn (): array => $this->client->getCrawler()->filter('tbody td.admin-cell-text > a')->each(static fn ($node) => trim($node->text()));
+
+        $this->client->request('GET', '/admin/leads?issue=notification');
+        self::assertSame(['Неуведомлённый'], $names());
+        self::assertSelectorTextContains('[data-admin-active-issue]', 'уведомление не отправлено');
+
+        $this->client->request('GET', '/admin/leads?issue=crm');
+        self::assertSame(['СбойCRM'], $names());
+
+        $this->client->request('GET', '/admin/leads?issue=unknown');
+        self::assertResponseStatusCodeSame(400);
+    }
+
     public function testUnknownLeadIsNotFound(): void
     {
         $this->logIn();

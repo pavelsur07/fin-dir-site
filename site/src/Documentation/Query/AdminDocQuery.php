@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Documentation\Query;
 
 use App\Documentation\Exception\DocNotFound;
+use App\Documentation\ValueObject\DocPageStatus;
 use Doctrine\DBAL\Connection;
 use Pagerfanta\PagerfantaInterface;
 
@@ -33,6 +34,12 @@ final class AdminDocQuery
         }
 
         return $this->pagination->paginate($sql.' ORDER BY s.position,s.id,p.position,p.id', $params, $page);
+    }
+
+    /** Черновики для панели админки. */
+    public function draftCount(): int
+    {
+        return (int) $this->db->fetchOne('SELECT COUNT(*) FROM documentation_page WHERE status = :status', ['status' => DocPageStatus::DRAFT->value]);
     }
 
     /** @return PagerfantaInterface<array<string,mixed>> */

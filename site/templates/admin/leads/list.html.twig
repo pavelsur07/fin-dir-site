@@ -15,7 +15,7 @@
         {% include 'admin/_filter_tabs.html.twig' with {
             label: 'Показать',
             items: [
-                {label: 'Все', href: path('admin_lead_list', keep), current: criteria.status is null and not criteria.due, count: counts.total},
+                {label: 'Все', href: path('admin_lead_list', keep), current: criteria.status is null and not criteria.due and not criteria.issue, count: counts.total},
                 {label: 'Связаться сегодня', href: path('admin_lead_list', keep|merge({due: 1})), current: criteria.due, count: counts.due},
             ]|merge(statuses|map(status => {
                 label: status.label,
@@ -26,9 +26,18 @@
         } only %}
     </div>
 
+    {% if criteria.issue %}
+        {# Фильтр приходит с панели «Сегодня»: вкладками его не выбрать, поэтому показываем и даём сбросить. #}
+        <p class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 font-semibold" data-admin-active-issue>
+            Показаны обращения: {{ criteria.issue.label }}
+            <a class="admin-link font-normal" href="{{ path('admin_lead_list') }}">Показать все</a>
+        </p>
+    {% endif %}
+
     <form class="mb-6 flex flex-wrap items-end gap-4" method="get" action="{{ path('admin_lead_list') }}">
         {% if criteria.status %}<input type="hidden" name="status" value="{{ criteria.status.value }}">{% endif %}
         {% if criteria.due %}<input type="hidden" name="due" value="1">{% endif %}
+        {% if criteria.issue %}<input type="hidden" name="issue" value="{{ criteria.issue.value }}">{% endif %}
         <label class="mb-0 grid gap-1 font-medium">Форма
             <select class="admin-field" name="form">
                 <option value="">Все</option>
@@ -42,7 +51,7 @@
     </form>
 
     {% if pager.nbResults == 0 %}
-        {% if criteria.status or criteria.due or criteria.form or criteria.search %}
+        {% if criteria.status or criteria.due or criteria.issue or criteria.form or criteria.search %}
             {% include 'admin/_empty_state.html.twig' with {text: criteria.due ? 'На сегодня запланированных контактов нет.' : 'По этим условиям обращений нет.', action: {label: 'Все обращения', href: path('admin_lead_list')}} only %}
         {% else %}
             {% include 'admin/_empty_state.html.twig' with {text: 'Обращений пока нет. Они появятся здесь после отправки форм на сайте.'} only %}
@@ -54,7 +63,7 @@
            тогда на первую страницу, иначе последняя страница может опустеть и ответить 404. #}
         {% set list_url = app.request.requestUri %}
         {% set list_url_first_page = path('admin_lead_list', app.request.query.all|filter((value, key) => key != 'page')) %}
-        {% set status_back = criteria.status or criteria.due ? list_url_first_page : list_url %}
+        {% set status_back = criteria.status or criteria.due or criteria.issue ? list_url_first_page : list_url %}
         <div class="overflow-x-auto">
             <table class="admin-table">
                 <thead>

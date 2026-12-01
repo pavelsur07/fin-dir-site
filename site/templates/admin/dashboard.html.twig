@@ -2,22 +2,100 @@
 
 {% block title %}Панель{% endblock %}
 
-{# Этап 1 плана docs/plan/Stage_Admin_UX.md: разделы карточками. Счётчики «Сегодня» -- этап 4. #}
+{# Панель «Сегодня»: только то, что требует действия. Каждая цифра ведёт в отфильтрованный список.
+   null у сбоев доставки -- канал выключен в настройках. #}
 {% block body %}
-    {% include 'admin/_page_header.html.twig' with {title: 'Панель контент-менеджера'} only %}
-    <ul class="grid max-w-container gap-4 md:grid-cols-2">
-        {% for item in [
-            {label: 'Обращения', text: 'Заявки с форм сайта: статус, следующий контакт, заметки.', href: path('admin_lead_list')},
-            {label: 'Публикации', text: 'Статьи блога «Газета».', href: path('admin_post_list')},
-            {label: 'Кейсы', text: 'Страница «Кейсы» на сайте.', href: path('admin_case_list')},
-            {label: 'Документация', text: 'База знаний docs.vashfindir.ru.', href: path('admin_doc_pages')},
-        ] %}
-            <li>
-                <a class="grid h-full gap-1 rounded-lg border bg-white p-6 no-underline transition-colors hover:bg-surface-muted focus-visible:shadow-focus" href="{{ item.href }}">
-                    <span class="type-t3 text-fg">{{ item.label }}</span>
-                    <span class="type-t6 text-fg-secondary">{{ item.text }}</span>
-                </a>
-            </li>
-        {% endfor %}
+    {% include 'admin/_page_header.html.twig' with {title: 'Сегодня'} only %}
+
+    {% set number_classes = 'font-display type-t2-article tabular-nums' %}
+    <ul class="mb-10 grid max-w-page gap-4 md:grid-cols-2 xl:grid-cols-4" data-admin-today>
+        <li>
+            <a class="grid h-full content-start gap-1 rounded-lg border bg-white p-6 no-underline transition-colors hover:bg-surface-muted focus-visible:shadow-focus" href="{{ path('admin_lead_list', {status: 'new'}) }}" data-admin-today-card="new-leads">
+                <span class="{{ number_classes }} {{ new_leads > 0 ? 'text-accent' : 'text-fg' }}">{{ new_leads }}</span>
+                <span class="font-semibold text-fg">Новые обращения</span>
+                <span class="type-t6 text-fg-secondary">{{ new_leads > 0 ? 'Ещё не взяты в работу' : 'Все взяты в работу' }}</span>
+            </a>
+        </li>
+        <li>
+            <a class="grid h-full content-start gap-1 rounded-lg border bg-white p-6 no-underline transition-colors hover:bg-surface-muted focus-visible:shadow-focus" href="{{ path('admin_lead_list', {due: 1}) }}" data-admin-today-card="due-leads">
+                <span class="{{ number_classes }} {{ due_leads > 0 ? 'text-error' : 'text-fg' }}">{{ due_leads }}</span>
+                <span class="font-semibold text-fg">Связаться сегодня</span>
+                <span class="type-t6 text-fg-secondary">Контакт на сегодня или просрочен</span>
+            </a>
+        </li>
+        <li class="grid content-start gap-3 rounded-lg border bg-white p-6" data-admin-today-card="delivery">
+            <span class="font-semibold text-fg">Уведомления и Битрикс24</span>
+            {% if unnotified_leads is null and crm_failed_leads is null %}
+                <span class="type-t6 text-fg-secondary">Обе интеграции выключены.</span>
+                <a class="admin-link justify-self-start type-t6" href="{{ path('admin_settings_bitrix24') }}">Настройки</a>
+            {% else %}
+                <ul class="grid gap-2">
+                    {% for item in [
+                        {count: unnotified_leads, label: 'не отправлено уведомление', issue: 'notification', off: 'Уведомления в Telegram выключены'},
+                        {count: crm_failed_leads, label: 'не передано в Битрикс24', issue: 'crm', off: 'Передача в Битрикс24 выключена'},
+                    ] %}
+                        <li>
+                            {% if item.count is null %}
+                                <span class="type-t6 text-fg-secondary">{{ item.off }}</span>
+                            {% elseif item.count == 0 %}
+                                <span class="type-t6 text-fg-secondary"><span class="tabular-nums">0</span> — {{ item.label }}</span>
+                            {% else %}
+                                <a class="admin-link inline-flex min-h-control-touch items-center gap-2 type-t6 font-semibold text-error" href="{{ path('admin_lead_list', {issue: item.issue}) }}"><span class="tabular-nums">{{ item.count }}</span> — {{ item.label }}</a>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </li>
+        <li class="grid content-start gap-3 rounded-lg border bg-white p-6" data-admin-today-card="drafts">
+            <span class="font-semibold text-fg">Черновики</span>
+            <ul class="grid gap-2">
+                <li><a class="admin-link inline-flex min-h-control-touch items-center gap-2 type-t6" href="{{ path('admin_post_list', {status: 'draft'}) }}"><span class="font-semibold tabular-nums">{{ draft_posts }}</span> — статьи «Газеты»</a></li>
+                <li><a class="admin-link inline-flex min-h-control-touch items-center gap-2 type-t6" href="{{ path('admin_doc_pages', {status: 'draft'}) }}"><span class="font-semibold tabular-nums">{{ draft_docs }}</span> — страницы документации</a></li>
+            </ul>
+        </li>
     </ul>
+
+    <section class="max-w-page" aria-labelledby="dashboard-latest-title">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="type-t3" id="dashboard-latest-title">Последние обращения</h2>
+            {% if latest_leads %}<a class="admin-link" href="{{ path('admin_lead_list') }}">Все обращения</a>{% endif %}
+        </div>
+        {% if latest_leads is empty %}
+            {% include 'admin/_empty_state.html.twig' with {text: 'Обращений пока нет. Они появятся здесь после отправки форм на сайте.'} only %}
+        {% else %}
+            <div class="overflow-x-auto">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">№</th>
+                        <th scope="col">Получено</th>
+                        <th scope="col">Имя</th>
+                        <th scope="col">Статус</th>
+                        <th scope="col">Следующий контакт</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for lead in latest_leads %}
+                        {% set card_url = path('admin_lead_show', {id: lead.id}) %}
+                        <tr>
+                            <td><a class="admin-link" href="{{ card_url }}">{{ lead.id }}</a></td>
+                            <td class="whitespace-nowrap tabular-nums">{{ lead.createdAt|date('d.m.Y H:i') }}</td>
+                            <td class="admin-cell-text"><a class="admin-link {{ lead.status.value == 'new' ? 'font-semibold' : '' }}" href="{{ card_url }}">{{ lead.name }}</a></td>
+                            <td>{% include 'admin/_status_badge.html.twig' with {label: lead.status.label, tone: lead.status.value == 'new' ? 'accent' : (lead.status.value == 'qualified' ? 'success' : 'neutral')} only %}</td>
+                            <td class="whitespace-nowrap">
+                                {% if lead.nextContactAt %}
+                                    <span class="tabular-nums">{{ lead.nextContactAt|date('d.m.Y') }}</span>
+                                    {% if lead.contactDue %}<span class="{{ lead.contactDue.value == 'overdue' ? 'font-semibold text-error' : 'text-fg-secondary' }}"> · {{ lead.contactDue.label }}</span>{% endif %}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    </section>
 {% endblock %}
