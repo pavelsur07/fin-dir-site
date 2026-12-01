@@ -2,121 +2,169 @@
 
 {% block title %}Обращение №{{ lead.id }}{% endblock %}
 
+{# Две колонки с lg: слева само обращение и заметки, справа «паспорт» -- статус, контакт,
+   интеграции. Ниже lg одна колонка, паспорт первым: с телефона сразу видно, что делать. #}
 {% block body %}
     {% set token = csrf_token('lead-admin') %}
     {% include 'admin/_page_header.html.twig' with {
         title: 'Обращение №' ~ lead.id,
-        back: {label: 'Все обращения', href: path('admin_lead_list')},
+        back: {label: 'К списку обращений', href: list_url},
         badge: {label: lead.status.label, tone: lead.status.value == 'new' ? 'accent' : (lead.status.value == 'qualified' ? 'success' : 'neutral')},
     } only %}
 
-    <div class="max-w-container rounded-lg border bg-white p-4 md:p-6">
-        <dl class="grid gap-2 md:grid-cols-2">
-            <dt>Получено</dt><dd>{{ lead.createdAt|date('d.m.Y H:i') }}</dd>
-            <dt>Форма</dt><dd>{{ forms[lead.formKey].title ?? lead.formKey }}</dd>
-            <dt>Имя</dt><dd>{{ lead.name }}</dd>
-            <dt>Контакт</dt><dd>{{ lead.contact }}</dd>
-            {% if lead.task %}<dt>Задача</dt><dd class="whitespace-pre-wrap">{{ lead.task }}</dd>{% endif %}
-            {% for answer in lead.answers %}<dt>{{ answer.questionLabel }}</dt><dd>{{ answer.answerLabel }}</dd>{% endfor %}
-            <dt>Страница</dt><dd>{{ lead.pageUrl ?? '—' }}</dd>
-            {% if lead.referrer %}<dt>Откуда пришли</dt><dd>{{ lead.referrer }}</dd>{% endif %}
-            {% for key, value in lead.utm %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}
-            {% if lead.firstTouch %}
-                <dt>Первый визит</dt><dd>{% include 'admin/leads/_touch.html.twig' with {touch: lead.firstTouch} only %}</dd>
-                {% if lead.lastTouch %}<dt>Последний значимый визит</dt><dd>{% include 'admin/leads/_touch.html.twig' with {touch: lead.lastTouch} only %}</dd>{% endif %}
-                {% if lead.visits %}<dt>Визитов до заявки</dt><dd>{{ lead.visits }}</dd>{% endif %}
-                {% if lead.daysToLead is not null %}<dt>Дней до заявки</dt><dd>{{ lead.daysToLead }}</dd>{% endif %}
+    <div class="grid max-w-page gap-6 lg:grid-cols-3 lg:items-start">
+        <aside class="grid gap-4 lg:order-last" aria-label="Работа с обращением" data-admin-lead-passport>
+            <section class="rounded-lg border bg-white p-4 md:p-6" aria-labelledby="lead-work-title">
+                <h2 class="mb-4 type-t3" id="lead-work-title">Работа с обращением</h2>
+                <form method="post" action="{{ path('admin_lead_update', {id: lead.id}) }}">
+                    <input type="hidden" name="_token" value="{{ token }}">
+                    <input type="hidden" name="version" value="{{ lead.version }}">
+                    <div class="mb-4">
+                        <label for="lead-status">Статус</label>
+                        <select class="admin-field w-full" id="lead-status" name="status">
+                            {% for status in statuses %}<option value="{{ status.value }}"{{ lead.status == status ? ' selected' }}>{{ status.label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label for="lead-next-contact">Следующий контакт</label>
+                        <input class="admin-field w-full" id="lead-next-contact" type="date" name="next_contact_at" value="{{ lead.nextContactAt ? lead.nextContactAt|date('Y-m-d') }}"{% if lead.contactDue %} aria-describedby="lead-next-contact-due"{% endif %}>
+                        {% if lead.contactDue %}<p class="mt-1 type-t6 font-semibold {{ lead.contactDue.value == 'overdue' ? 'text-error' : 'text-fg' }}" id="lead-next-contact-due" data-admin-contact-due="{{ lead.contactDue.value }}">Контакт {{ lead.contactDue.label }}</p>{% endif %}
+                    </div>
+                    {% include 'admin/_button.html.twig' with {label: 'Сохранить', variant: 'primary'} only %}
+                </form>
+            </section>
+
+            <section class="rounded-lg border bg-white p-4 md:p-6" aria-labelledby="lead-delivery-title">
+                <h2 class="mb-4 type-t3" id="lead-delivery-title">Уведомление и CRM</h2>
+                <dl class="grid gap-3">
+                    <div>
+                        <dt class="type-t6 text-fg-secondary">Уведомление</dt>
+                        <dd>
+                            {% if lead.notifiedAt %}
+                                отправлено {{ lead.notifiedAt|date('d.m.Y H:i') }}
+                            {% elseif not lead.needsNotification %}
+                                не отправляется для спама
+                            {% elseif not notifications_enabled %}
+                                уведомления выключены (нет настроек Telegram)
+                            {% else %}
+                                не отправлено{% if lead.notificationError %}: {{ lead.notificationError }}{% endif %}
+                                <form class="mt-2" method="post" action="{{ path('admin_lead_notify', {id: lead.id}) }}">
+                                    <input type="hidden" name="_token" value="{{ token }}">
+                                    {% include 'admin/_button.html.twig' with {label: 'Отправить повторно'} only %}
+                                </form>
+                            {% endif %}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="type-t6 text-fg-secondary">Битрикс24</dt>
+                        <dd>
+                            {% if lead.crmExportedAt %}
+                                передано {{ lead.crmExportedAt|date('d.m.Y H:i') }}, лид №{{ lead.crmLeadId }}
+                            {% elseif not lead.crmAllowed %}
+                                не передаётся: {{ lead.status.value == 'spam' ? 'спам' : 'согласие этой версии не разрешает передачу в CRM' }}
+                            {% elseif not crm_enabled %}
+                                передача выключена (<a class="admin-link" href="{{ path('admin_settings_bitrix24') }}">настройки</a>)
+                            {% else %}
+                                не передано{% if lead.crmExportErrorLabel %}: {{ lead.crmExportErrorLabel }}{% endif %}
+                                <form class="mt-2" method="post" action="{{ path('admin_lead_crm_export', {id: lead.id}) }}">
+                                    <input type="hidden" name="_token" value="{{ token }}">
+                                    {% include 'admin/_button.html.twig' with {label: 'Передать в Битрикс24'} only %}
+                                </form>
+                            {% endif %}
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+
+            {% if lead.sameContact %}
+                <section class="rounded-lg border bg-white p-4 md:p-6" aria-labelledby="lead-same-title">
+                    <h2 class="mb-3 type-t3" id="lead-same-title">Другие обращения с этим контактом</h2>
+                    <ul class="grid gap-2">
+                        {% for other in lead.sameContact %}
+                            <li><a class="admin-link" href="{{ path('admin_lead_show', {id: other.id}) }}">№{{ other.id }}</a> от {{ other.createdAt|date('d.m.Y') }} — {{ other.status.label }}</li>
+                        {% endfor %}
+                    </ul>
+                </section>
             {% endif %}
-            {% if lead.ymClientId %}<dt>ClientID Метрики</dt><dd>{{ lead.ymClientId }} <span class="type-t6 text-fg-secondary">— Метрика → Отчёты → Посетители, фильтр по ClientID</span></dd>{% endif %}
-            <dt>Согласие на ПД</dt><dd>{{ lead.consentAt|date('d.m.Y H:i') }}, версия {{ lead.consentVersion }}</dd>
-            {% if lead.spamReasonLabel %}<dt>Признак спама</dt><dd>{{ lead.spamReasonLabel }}</dd>{% endif %}
-            <dt>Уведомление</dt>
-            <dd>
-                {% if lead.notifiedAt %}
-                    отправлено {{ lead.notifiedAt|date('d.m.Y H:i') }}
-                {% elseif not lead.needsNotification %}
-                    не отправляется для спама
-                {% elseif not notifications_enabled %}
-                    уведомления выключены (нет настроек Telegram)
+        </aside>
+
+        <div class="grid min-w-0 gap-6 lg:col-span-2">
+            <section class="rounded-lg border bg-white p-4 md:p-6" aria-labelledby="lead-request-title">
+                <h2 class="mb-4 type-t3" id="lead-request-title">Обращение</h2>
+                <dl class="grid gap-x-6 gap-y-3 md:grid-cols-2">
+                    <div><dt class="type-t6 text-fg-secondary">Имя</dt><dd class="font-semibold">{{ lead.name }}</dd></div>
+                    <div>
+                        <dt class="type-t6 text-fg-secondary">Контакт</dt>
+                        <dd>
+                            {% if lead.contactHref %}
+                                <a class="admin-link font-semibold" href="{{ lead.contactHref }}"{% if lead.contactHref starts with 'https://' %} target="_blank" rel="noopener noreferrer"{% endif %} data-admin-contact>{{ lead.contact }}</a>
+                            {% else %}
+                                {{ lead.contact }}
+                            {% endif %}
+                        </dd>
+                    </div>
+                    <div><dt class="type-t6 text-fg-secondary">Получено</dt><dd class="tabular-nums">{{ lead.createdAt|date('d.m.Y H:i') }}</dd></div>
+                    <div><dt class="type-t6 text-fg-secondary">Форма</dt><dd>{{ forms[lead.formKey].title ?? lead.formKey }}</dd></div>
+                    {% if lead.task %}<div class="md:col-span-2"><dt class="type-t6 text-fg-secondary">Задача</dt><dd class="whitespace-pre-wrap">{{ lead.task }}</dd></div>{% endif %}
+                    {% for answer in lead.answers %}<div><dt class="type-t6 text-fg-secondary">{{ answer.questionLabel }}</dt><dd>{{ answer.answerLabel }}</dd></div>{% endfor %}
+                    {% if lead.spamReasonLabel %}<div><dt class="type-t6 text-fg-secondary">Признак спама</dt><dd>{{ lead.spamReasonLabel }}</dd></div>{% endif %}
+                </dl>
+
+                {# Технические данные нужны редко: свёрнуты, но доступны (и в тексте страницы). #}
+                <details class="mt-6 border-t border-border-subtle pt-4" data-admin-lead-source>
+                    <summary class="inline-flex min-h-control-touch cursor-pointer items-center rounded-md font-semibold focus-visible:shadow-focus">Источник и согласие</summary>
+                    <dl class="mt-3 grid gap-x-6 gap-y-3 md:grid-cols-2">
+                        <div><dt class="type-t6 text-fg-secondary">Страница</dt><dd>{{ lead.pageUrl ?? '—' }}</dd></div>
+                        {% if lead.referrer %}<div><dt class="type-t6 text-fg-secondary">Откуда пришли</dt><dd>{{ lead.referrer }}</dd></div>{% endif %}
+                        {% for key, value in lead.utm %}<div><dt class="type-t6 text-fg-secondary">{{ key }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+                        {% if lead.firstTouch %}
+                            <div><dt class="type-t6 text-fg-secondary">Первый визит</dt><dd>{% include 'admin/leads/_touch.html.twig' with {touch: lead.firstTouch} only %}</dd></div>
+                            {% if lead.lastTouch %}<div><dt class="type-t6 text-fg-secondary">Последний значимый визит</dt><dd>{% include 'admin/leads/_touch.html.twig' with {touch: lead.lastTouch} only %}</dd></div>{% endif %}
+                            {% if lead.visits %}<div><dt class="type-t6 text-fg-secondary">Визитов до заявки</dt><dd>{{ lead.visits }}</dd></div>{% endif %}
+                            {% if lead.daysToLead is not null %}<div><dt class="type-t6 text-fg-secondary">Дней до заявки</dt><dd>{{ lead.daysToLead }}</dd></div>{% endif %}
+                        {% endif %}
+                        {% if lead.ymClientId %}<div class="md:col-span-2"><dt class="type-t6 text-fg-secondary">ClientID Метрики</dt><dd>{{ lead.ymClientId }} <span class="type-t6 text-fg-secondary">— Метрика → Отчёты → Посетители, фильтр по ClientID</span></dd></div>{% endif %}
+                        <div class="md:col-span-2"><dt class="type-t6 text-fg-secondary">Согласие на ПД</dt><dd>{{ lead.consentAt|date('d.m.Y H:i') }}, версия {{ lead.consentVersion }}</dd></div>
+                    </dl>
+                </details>
+            </section>
+
+            <section class="rounded-lg border bg-white p-4 md:p-6" aria-labelledby="lead-notes-title">
+                <h2 class="mb-4 type-t3" id="lead-notes-title">Заметки</h2>
+                <form class="mb-6" method="post" action="{{ path('admin_lead_note', {id: lead.id}) }}">
+                    <input type="hidden" name="_token" value="{{ token }}">
+                    <div class="mb-4">
+                        <label for="lead-note">Новая заметка</label>
+                        <textarea class="admin-field w-full" id="lead-note" name="text" rows="3" required maxlength="5000"></textarea>
+                    </div>
+                    {% include 'admin/_button.html.twig' with {label: 'Добавить заметку'} only %}
+                </form>
+                {% if lead.notes %}
+                    <ol class="grid gap-3">
+                        {% for note in lead.notes %}
+                            <li class="rounded-md border border-border-subtle p-3"><div class="type-t6 tabular-nums text-fg-secondary">{{ note.createdAt|date('d.m.Y H:i') }}</div><p class="whitespace-pre-wrap">{{ note.text }}</p></li>
+                        {% endfor %}
+                    </ol>
                 {% else %}
-                    не отправлено{% if lead.notificationError %}: {{ lead.notificationError }}{% endif %}
-                    <form method="post" action="{{ path('admin_lead_notify', {id: lead.id}) }}" class="inline ml-2">
-                        <input type="hidden" name="_token" value="{{ token }}">
-                        {% include 'admin/_button.html.twig' with {label: 'Отправить повторно'} only %}
-                    </form>
+                    <p class="type-t6 text-fg-secondary">Заметок пока нет.</p>
                 {% endif %}
-            </dd>
-            <dt>Битрикс24</dt>
-            <dd>
-                {% if lead.crmExportedAt %}
-                    передано {{ lead.crmExportedAt|date('d.m.Y H:i') }}, лид №{{ lead.crmLeadId }}
-                {% elseif not lead.crmAllowed %}
-                    не передаётся: {{ lead.status.value == 'spam' ? 'спам' : 'согласие этой версии не разрешает передачу в CRM' }}
-                {% elseif not crm_enabled %}
-                    передача выключена (<a class="admin-link" href="{{ path('admin_settings_bitrix24') }}">настройки</a>)
-                {% else %}
-                    не передано{% if lead.crmExportErrorLabel %}: {{ lead.crmExportErrorLabel }}{% endif %}
-                    <form method="post" action="{{ path('admin_lead_crm_export', {id: lead.id}) }}" class="inline ml-2">
-                        <input type="hidden" name="_token" value="{{ token }}">
-                        {% include 'admin/_button.html.twig' with {label: 'Передать в Битрикс24'} only %}
-                    </form>
-                {% endif %}
-            </dd>
-        </dl>
+            </section>
+
+            <section class="rounded-lg border border-error-border bg-white p-4 md:p-6" aria-labelledby="lead-erase-title">
+                <h2 class="mb-3 type-t3" id="lead-erase-title">Удаление</h2>
+                <form method="post" action="{{ path('admin_lead_delete', {id: lead.id}) }}" onsubmit="return confirm('Удалить обращение №{{ lead.id }} без возможности восстановления?');">
+                    <input type="hidden" name="_token" value="{{ token }}">
+                    <p class="mb-4 type-t6 text-fg-secondary">Удаляет обращение и заметки без возможности восстановления. В журнал уничтожения записываются номер, дата и основание — без имени и контакта.</p>
+                    <div class="mb-4">
+                        <label for="lead-erasure-reason">Основание</label>
+                        <select class="admin-field w-full" id="lead-erasure-reason" name="reason" required>
+                            <option value="" disabled selected>Выберите основание</option>
+                            {% for reason in erasure_reasons %}<option value="{{ reason.value }}">{{ reason.label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    {% include 'admin/_button.html.twig' with {label: 'Удалить обращение'} only %}
+                </form>
+            </section>
+        </div>
     </div>
-
-    <h2 class="mb-3 mt-8 type-t3">Работа с обращением</h2>
-    <form class="max-w-container rounded-lg border bg-white p-4 md:p-6" method="post" action="{{ path('admin_lead_update', {id: lead.id}) }}">
-        <input type="hidden" name="_token" value="{{ token }}">
-        <input type="hidden" name="version" value="{{ lead.version }}">
-        <div class="mb-4">
-            <label class="grid gap-1 font-medium" for="lead-status">Статус</label>
-            <select class="admin-field" id="lead-status" name="status">
-                {% for status in statuses %}<option value="{{ status.value }}"{{ lead.status == status ? ' selected' }}>{{ status.label }}</option>{% endfor %}
-            </select>
-        </div>
-        <div class="mb-4">
-            <label class="grid gap-1 font-medium" for="lead-next-contact">Следующий контакт</label>
-            <input class="admin-field" id="lead-next-contact" type="date" name="next_contact_at" value="{{ lead.nextContactAt ? lead.nextContactAt|date('Y-m-d') }}">
-        </div>
-        {% include 'admin/_button.html.twig' with {label: 'Сохранить', variant: 'primary'} only %}
-    </form>
-
-    <h2 class="mb-3 mt-8 type-t3">Заметки</h2>
-    <form class="max-w-container rounded-lg border bg-white p-4 md:p-6" method="post" action="{{ path('admin_lead_note', {id: lead.id}) }}">
-        <input type="hidden" name="_token" value="{{ token }}">
-        <div class="mb-4">
-            <label class="grid gap-1 font-medium" for="lead-note">Новая заметка</label>
-            <textarea class="admin-field w-full" id="lead-note" name="text" rows="3" required maxlength="5000"></textarea>
-        </div>
-        {% include 'admin/_button.html.twig' with {label: 'Добавить заметку'} only %}
-    </form>
-    {% for note in lead.notes %}
-        <div class="mb-3 rounded-lg border bg-white p-3"><div class="type-t6 text-fg-secondary">{{ note.createdAt|date('d.m.Y H:i') }}</div><p class="whitespace-pre-wrap">{{ note.text }}</p></div>
-    {% else %}
-        <p class="type-t6 text-fg-secondary">Заметок пока нет.</p>
-    {% endfor %}
-
-    {% if lead.sameContact %}
-        <h2 class="mb-3 mt-8 type-t3">Другие обращения с этим контактом</h2>
-        <ul>
-            {% for other in lead.sameContact %}
-                <li><a class="admin-link" href="{{ path('admin_lead_show', {id: other.id}) }}">№{{ other.id }}</a> от {{ other.createdAt|date('d.m.Y') }} — {{ other.status.label }}</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
-
-    <h2 class="mb-3 mt-8 type-t3">Удаление</h2>
-    <form method="post" action="{{ path('admin_lead_delete', {id: lead.id}) }}" class="max-w-container rounded-lg border bg-white p-4 md:p-6" onsubmit="return confirm('Удалить обращение №{{ lead.id }} без возможности восстановления?');">
-        <input type="hidden" name="_token" value="{{ token }}">
-        <p class="mb-4 type-t6 text-fg-secondary">Удаляет обращение и заметки без возможности восстановления. В журнал уничтожения записываются номер, дата и основание — без имени и контакта.</p>
-        <div class="mb-4">
-            <label class="grid gap-1 font-medium" for="lead-erasure-reason">Основание</label>
-            <select class="admin-field" id="lead-erasure-reason" name="reason" required>
-                <option value="" disabled selected>Выберите основание</option>
-                {% for reason in erasure_reasons %}<option value="{{ reason.value }}">{{ reason.label }}</option>{% endfor %}
-            </select>
-        </div>
-        {% include 'admin/_button.html.twig' with {label: 'Удалить обращение'} only %}
-    </form>
 {% endblock %}

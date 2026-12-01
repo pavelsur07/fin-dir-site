@@ -8,6 +8,7 @@ use App\Bitrix24\ValueObject\Bitrix24FailureReason;
 use App\Lead\ValueObject\ContactType;
 use App\Lead\ValueObject\LeadConsent;
 use App\Lead\ValueObject\LeadStatus;
+use App\Lead\ValueObject\NextContactDue;
 
 /**
  * Карточка обращения для админки: само обращение, заметки и другие обращения
@@ -60,6 +61,9 @@ final readonly class LeadCard
         public ?int $crmLeadId = null,
         public ?\DateTimeImmutable $crmExportedAt = null,
         public ?string $crmExportError = null,
+        /** Ссылка для связи: tel:, mailto: или t.me; null -- контакт не распознан. */
+        public ?string $contactHref = null,
+        public ?NextContactDue $contactDue = null,
     ) {
         $this->needsNotification = $status->needsNotification($notifiedAt);
         $this->crmAllowed = LeadStatus::SPAM !== $status && LeadConsent::allowsCrmTransfer($consentVersion);

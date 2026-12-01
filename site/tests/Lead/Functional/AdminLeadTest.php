@@ -252,13 +252,13 @@ final class AdminLeadTest extends WebTestCase
         self::assertCount(0, $cell->filter('button, a')->reduce(static fn ($node) => null === $node->closest('[data-admin-row-menu]')));
 
         $menu = $cell->filter('details > #lead-actions-'.$id);
-        // Текущий статус «Новое» не предлагается; уведомление скрыто -- Telegram в тестах выключен.
+        // Статус меняется прямо в строке, в меню -- редкие действия; уведомление скрыто -- Telegram в тестах выключен.
         self::assertSame(
-            ['Открыть', 'Статус: В работе', 'Статус: Квалифицировано', 'Статус: Спам', 'Статус: Закрыто', 'Удалить как спам или тест'],
+            ['Открыть', 'Удалить как спам или тест'],
             $menu->filter('a, button')->each(static fn ($node) => trim($node->text())),
         );
-        self::assertSame('/admin/leads/'.$id, $menu->filter('a')->attr('href'));
-        self::assertCount(5, $menu->filter('form[method="post"] input[name="_token"]'));
+        self::assertSame('/admin/leads/'.$id.'?back=/admin/leads', urldecode((string) $menu->filter('a')->attr('href')));
+        self::assertCount(1, $menu->filter('form[method="post"] input[name="_token"]'));
     }
 
     public function testResendItemFollowsNotificationRuleWhenTelegramEnabled(): void
@@ -318,7 +318,7 @@ final class AdminLeadTest extends WebTestCase
         $this->logIn();
 
         $this->client->request('GET', '/admin/leads?form=consultation&page=1');
-        $this->client->submitForm('Статус: В работе');
+        $this->client->submitForm('Применить', ['status' => 'in_progress']);
 
         self::assertResponseRedirects('/admin/leads?form=consultation&page=1');
     }
@@ -331,7 +331,7 @@ final class AdminLeadTest extends WebTestCase
         $this->logIn();
 
         $this->client->request('GET', '/admin/leads?status=new&page=1');
-        $this->client->submitForm('Статус: В работе');
+        $this->client->submitForm('Применить', ['status' => 'in_progress']);
 
         // Строка ушла из фильтра «Новое» -- возвращаемся на первую страницу того же фильтра.
         self::assertResponseRedirects('/admin/leads?status=new');
@@ -345,9 +345,9 @@ final class AdminLeadTest extends WebTestCase
         [$id] = $this->persist(LeadBuilder::aLead()->build());
         $this->logIn();
         $crawler = $this->client->request('GET', '/admin/leads');
-        $stale = $crawler->selectButton('Статус: Закрыто')->form();
+        $stale = $crawler->selectButton('Применить')->form(['status' => 'closed']);
 
-        $this->client->submitForm('Статус: В работе');
+        $this->client->submitForm('Применить', ['status' => 'in_progress']);
         $this->client->submit($stale);
         self::assertResponseRedirects('/admin/leads');
         $this->client->followRedirect();
@@ -417,6 +417,80 @@ final class AdminLeadTest extends WebTestCase
         $this->client->request('POST', '/admin/leads/'.$id.'/delete', ['_token' => $token, 'reason' => 'spam_or_test', 'back' => '//evil.example/admin/leads']);
 
         self::assertResponseRedirects('/admin/leads');
+    }
+
+    public function testTabsShowCountsAndDueFilterListsOnlyContactsInWork(): void
+    {
+        $today = new \DateTimeImmutable('today');
+        $scheduled = static function (string $id, string $name, ?\DateTimeImmutable $at, LeadStatus $status = LeadStatus::NEW): Lead {
+            $lead = LeadBuilder::aLead()->withSubmissionId('30000000-0000-4000-8000-00000000000'.$id)->withName($name)->build();
+            $lead->changeStatus($status, new \DateTimeImmutable('2026-09-01'));
+            $lead->scheduleNextContact($at, new \DateTimeImmutable('2026-09-01'));
+
+            return $lead;
+        };
+        $this->persist(
+            $scheduled('1', 'Просроченный', $today->modify('-2 days'), LeadStatus::IN_PROGRESS),
+            $scheduled('2', 'Сегодняшний', $today),
+            $scheduled('3', 'Завтрашний', $today->modify('+1 day')),
+            $scheduled('4', 'Закрытый', $today->modify('-2 days'), LeadStatus::CLOSED),
+        );
+        $this->logIn();
+
+        $crawler = $this->client->request('GET', '/admin/leads');
+        $count = static fn (string $label): string => trim($crawler->filter('[data-admin-filter-tabs] a:contains("'.$label.'") span')->text());
+        self::assertSame('4', $count('Все'));
+        self::assertSame('2', $count('Связаться сегодня'));
+        self::assertSame('2', $count('Новое'));
+        self::assertSame('1', $count('Закрыто'));
+        self::assertSame('просрочен', trim($crawler->filter('[data-admin-contact-due="overdue"]')->text()));
+
+        $crawler = $this->client->request('GET', '/admin/leads?due=1');
+        self::assertSelectorExists('[data-admin-filter-tabs] a[aria-current="true"]:contains("Связаться сегодня")');
+        // Самый давний контакт первым; завтрашний и закрытый в выборку не попадают.
+        self::assertSame(['Просроченный', 'Сегодняшний'], $crawler->filter('tbody tr td.admin-cell-text > a')->each(static fn ($node) => trim($node->text())));
+    }
+
+    public function testContactsLinkToCallMailOrTelegram(): void
+    {
+        [$phoneId] = $this->persist(
+            LeadBuilder::aLead()->withSubmissionId('40000000-0000-4000-8000-000000000001')->withContact('8 (900) 111-22-33')->build(),
+            LeadBuilder::aLead()->withSubmissionId('40000000-0000-4000-8000-000000000002')->withContact('Owner@Mail.ru')->build(),
+            LeadBuilder::aLead()->withSubmissionId('40000000-0000-4000-8000-000000000003')->withContact('@ivan_petrov')->build(),
+            LeadBuilder::aLead()->withSubmissionId('40000000-0000-4000-8000-000000000004')->withContact('пишите в ВК')->build(),
+        );
+        $this->logIn();
+
+        $crawler = $this->client->request('GET', '/admin/leads');
+        self::assertSame(
+            ['https://t.me/ivan_petrov', 'mailto:owner@mail.ru', 'tel:+79001112233'],
+            $crawler->filter('a[data-admin-contact]')->each(static fn ($node) => (string) $node->attr('href')),
+        );
+        self::assertSelectorExists('a[data-admin-contact][href^="https://t.me/"][rel="noopener noreferrer"]');
+
+        $this->client->request('GET', '/admin/leads/'.$phoneId);
+        self::assertSelectorExists('a[data-admin-contact][href="tel:+79001112233"]');
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function cardBackLinks(): iterable
+    {
+        yield 'список с фильтрами' => ['/admin/leads?status=new&page=2', '/admin/leads?status=new&page=2'];
+        yield 'чужой сайт' => ['https://evil.example/admin/leads', '/admin/leads'];
+        yield 'другой раздел' => ['/admin/posts', '/admin/leads'];
+    }
+
+    #[DataProvider('cardBackLinks')]
+    public function testCardReturnsToListWithSameFilters(string $back, string $expected): void
+    {
+        [$id] = $this->persist(LeadBuilder::aLead()->build());
+        $this->logIn();
+
+        $crawler = $this->client->request('GET', '/admin/leads/'.$id.'?back='.rawurlencode($back));
+
+        self::assertSame($expected, $crawler->filter('[data-admin-page-header] > a')->attr('href'));
     }
 
     public function testUnknownLeadIsNotFound(): void

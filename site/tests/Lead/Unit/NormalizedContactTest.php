@@ -35,4 +35,21 @@ final class NormalizedContactTest extends TestCase
         self::assertSame($value, $contact->value);
         self::assertSame($type, $contact->type);
     }
+
+    /**
+     * @return iterable<string, array{string, ?string}>
+     */
+    public static function links(): iterable
+    {
+        yield 'телефон -- звонок' => ['8 (900) 123-45-67', 'tel:+79001234567'];
+        yield 'email -- письмо' => ['Ivan.Petrov@Mail.RU', 'mailto:ivan.petrov@mail.ru'];
+        yield 'telegram -- чат' => ['@VashFindir_Ru', 'https://t.me/vashfindir_ru'];
+        yield 'нераспознанный -- без ссылки' => ['пишите в ВК', null];
+    }
+
+    #[DataProvider('links')]
+    public function testLinksToContact(string $raw, ?string $href): void
+    {
+        self::assertSame($href, NormalizedContact::fromRaw($raw)->href());
+    }
 }

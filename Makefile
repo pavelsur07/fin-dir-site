@@ -116,7 +116,7 @@ asset-version:
 	@cat site/public/assets/website/app.css site/public/assets/website/analytics.js site/public/assets/website/navigation.js site/public/assets/website/metrika.js site/public/assets/website/article-toc.js site/public/assets/website/bitrix24.js site/public/assets/website/tabs.js site/public/assets/website/lead-modal.js site/public/assets/website/doc-image-viewer.js | sha256sum | cut -c1-12
 
 admin-asset-version:
-	@cat site/public/assets/admin/app.css site/public/assets/admin/row-menus.js site/public/assets/admin/tabs.js site/public/assets/admin/docs-editor.js site/public/assets/admin/flash.js | sha256sum | cut -c1-12
+	@cat site/public/assets/admin/app.css site/public/assets/admin/row-menus.js site/public/assets/admin/tabs.js site/public/assets/admin/docs-editor.js site/public/assets/admin/flash.js site/public/assets/admin/inline-status.js | sha256sum | cut -c1-12
 
 # Только тестовая БД: PHPUnit/DAMA откатывает синтетические записи.
 admin-browser-fixtures: test-db

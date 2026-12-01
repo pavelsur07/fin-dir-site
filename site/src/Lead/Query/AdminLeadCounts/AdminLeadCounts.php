@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Lead\Query\AdminLeadCounts;
+
+use App\Lead\ValueObject\LeadStatus;
+
+/**
+ * Счётчики вкладок списка обращений.
+ */
+final readonly class AdminLeadCounts
+{
+    /**
+     * @param array<string, int> $byStatus число обращений по значению LeadStatus
+     * @param int                $due      в работе, контакт сегодня или просрочен
+     */
+    public function __construct(
+        public array $byStatus,
+        public int $total,
+        public int $due,
+    ) {
+    }
+
+    public function of(LeadStatus $status): int
+    {
+        return $this->byStatus[$status->value] ?? 0;
+    }
+}

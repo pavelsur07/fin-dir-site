@@ -10,14 +10,19 @@ use App\Lead\Exception\LeadNotFound;
 use App\Lead\ValueObject\ContactType;
 use App\Lead\ValueObject\LeadAttribution;
 use App\Lead\ValueObject\LeadStatus;
+use App\Lead\ValueObject\NextContactDue;
+use App\Lead\ValueObject\NormalizedContact;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Clock\ClockInterface;
 
 final class LeadCardQuery
 {
     private const int SAME_CONTACT_LIMIT = 20;
 
-    public function __construct(private readonly EntityManagerInterface $entityManager)
-    {
+    public function __construct(
+        private readonly EntityManagerInterface $entityManager,
+        private readonly ClockInterface $clock,
+    ) {
     }
 
     public function get(int $id): LeadCard
@@ -95,6 +100,8 @@ final class LeadCardQuery
             $row['crmLeadId'] ?? null,
             $row['crmExportedAt'] ?? null,
             $row['crmExportError'] ?? null,
+            new NormalizedContact((string) $row['contactNormalized'], $row['contactType'])->href(),
+            NextContactDue::of($row['nextContactAt'] ?? null, $row['status'], $this->clock->now()),
         );
     }
 

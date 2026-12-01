@@ -117,14 +117,13 @@ final class LeadActionController extends AbstractController
     }
 
     /**
-     * Действие из меню списка возвращает в тот же список с фильтрами, иначе -- в карточку
-     * (после удаления -- в список). Принимаем только адрес самого списка: произвольный
-     * адрес из формы был бы open redirect.
+     * Действие из списка возвращает в тот же список с фильтрами, иначе -- в карточку
+     * (после удаления -- в список).
      */
     private function back(Request $request, ?int $id): Response
     {
-        $back = $request->getPayload()->getString('back');
-        if (1 === preg_match('~^/admin/leads(?:\?[^\s#]*)?\z~', $back)) {
+        $back = LeadListReturnUrl::accept($request->getPayload()->getString('back'));
+        if (null !== $back) {
             return $this->redirect($back);
         }
 
