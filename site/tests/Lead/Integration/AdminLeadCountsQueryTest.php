@@ -16,13 +16,20 @@ final class AdminLeadCountsQueryTest extends KernelTestCase
     public function testCountsByStatusAndContactsDueToday(): void
     {
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $notified = self::lead('1', '2026-10-09');                 // просрочен, уведомление ушло
+        $notified->markNotified(new \DateTimeImmutable('2026-10-01'));
+        $crmFailed = self::lead('3', '2026-10-11');                // завтра -- не считается; сбой CRM
+        $crmFailed->markCrmExportFailed('timeout');
+        $spam = LeadBuilder::aLead()->withSubmissionId('00000000-0000-4000-8000-000000000006')->spam()->build();
+        $spam->markCrmExportFailed('timeout');                     // спам -- не проблема доставки
+
         foreach ([
-            self::lead('1', '2026-10-09'),                          // просрочен
+            $notified,
             self::lead('2', '2026-10-10', LeadStatus::IN_PROGRESS), // сегодня
-            self::lead('3', '2026-10-11'),                          // завтра -- не считается
+            $crmFailed,
             self::lead('4', null),
             self::lead('5', '2026-10-01', LeadStatus::CLOSED),      // закрыто -- не считается
-            LeadBuilder::aLead()->withSubmissionId('00000000-0000-4000-8000-000000000006')->spam()->build(),
+            $spam,
         ] as $lead) {
             $entityManager->persist($lead);
         }
@@ -37,6 +44,8 @@ final class AdminLeadCountsQueryTest extends KernelTestCase
         self::assertSame(1, $counts->of(LeadStatus::CLOSED));
         self::assertSame(1, $counts->of(LeadStatus::SPAM));
         self::assertSame(0, $counts->of(LeadStatus::QUALIFIED));
+        self::assertSame(4, $counts->unnotified);
+        self::assertSame(1, $counts->crmFailed);
     }
 
     private static function lead(string $id, ?string $nextContactAt, LeadStatus $status = LeadStatus::NEW): Lead

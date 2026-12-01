@@ -164,7 +164,7 @@ _, login = request('/admin/login')
 fields['_csrf_token'] = Inputs(login).values['_csrf_token']
 url, dashboard = request('/admin/login', fields)
 assert url.rstrip('/') == origin + '/admin', 'Valid login rejected'
-assert 'Панель контент-менеджера' in dashboard
+assert 'data-admin-today' in dashboard, 'Dashboard "Сегодня" not rendered'
 assert 'Документация' in request('/admin/docs/pages')[1]
 assert 'data-doc-body' in request('/admin/docs/pages/new')[1]
 assert 'Новый раздел' in request('/admin/docs/sections/new')[1]

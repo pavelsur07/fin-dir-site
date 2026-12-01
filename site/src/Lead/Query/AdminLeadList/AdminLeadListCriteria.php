@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Lead\Query\AdminLeadList;
 
+use App\Lead\ValueObject\LeadDeliveryIssue;
 use App\Lead\ValueObject\LeadStatus;
 
 final readonly class AdminLeadListCriteria
@@ -19,6 +20,7 @@ final readonly class AdminLeadListCriteria
         public ?string $search = null,
         public int $page = 1,
         public bool $due = false,
+        public ?LeadDeliveryIssue $issue = null,
     ) {
     }
 }

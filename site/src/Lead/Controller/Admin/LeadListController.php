@@ -8,6 +8,7 @@ use App\Lead\Query\AdminLeadCounts\AdminLeadCountsQuery;
 use App\Lead\Query\AdminLeadList\AdminLeadListCriteria;
 use App\Lead\Query\AdminLeadList\AdminLeadListQuery;
 use App\Lead\Service\LeadNotificationSender;
+use App\Lead\ValueObject\LeadDeliveryIssue;
 use App\Lead\ValueObject\LeadFormCatalog;
 use App\Lead\ValueObject\LeadStatus;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -35,6 +36,7 @@ final class LeadListController extends AbstractController
             $request->query->getString('q') ?: null,
             $request->query->getInt('page', 1),
             $request->query->getBoolean('due'),
+            $request->query->getEnum('issue', LeadDeliveryIssue::class),
         );
 
         // Query получает время аргументом (PATTERNS.md): «сегодня» одно для списка и счётчиков.
