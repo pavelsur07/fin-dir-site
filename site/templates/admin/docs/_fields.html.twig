@@ -1,4 +1,4 @@
-{{ form_start(form, {attr: {class: 'max-w-container space-y-4 rounded-lg border bg-white p-4 md:p-6', novalidate: 'novalidate'}}) }}
+{{ form_start(form, {attr: {class: 'max-w-measure space-y-4 rounded-lg border bg-white p-4 md:p-6', novalidate: 'novalidate'}}) }}
 {{ form_errors(form) }}
 {% for field in form %}
     {% if 'hidden' in field.vars.block_prefixes %}{{ form_widget(field) }}{% else %}

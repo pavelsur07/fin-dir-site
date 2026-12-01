@@ -19,19 +19,22 @@
         {% endblock %}
     {% endembed %}
 
-    {{ form_start(form, {attr: {'data-admin-case-form': '', class: 'max-w-container rounded-lg border bg-white p-4 md:p-6', novalidate: 'novalidate'}}) }}
+    {{ form_start(form, {attr: {'data-admin-case-form': '', class: 'max-w-measure rounded-lg border bg-white p-4 md:p-6', novalidate: 'novalidate'}}) }}
         {% if form.vars.errors|length > 0 %}
             <div data-admin-form-errors class="rounded-lg border border-error-border bg-error-bg p-4 type-t6 text-error" role="alert">{{ form_errors(form) }}</div>
         {% endif %}
 
+        {# Короткие поля -- по два в ряд, длинные -- на всю ширину формы. #}
+        <div class="grid gap-x-4 md:grid-cols-2">
         {% for field in [form.title, form.slug, form.industry, form.problem, form.resultValue, form.resultLabel, form.tags, form.task, form.steps, form.metrics, form.source] %}
-            <div class="mb-4">
+            <div class="mb-4 min-w-0 {{ field.vars.name in ['slug', 'industry', 'resultValue', 'resultLabel'] ? '' : 'md:col-span-2' }}">
                 {{ form_label(field) }}
                 {{ form_widget(field, {attr: field.vars.attr|merge({class: 'admin-field w-full'})}) }}
                 {{ form_help(field) }}
                 {{ form_errors(field) }}
             </div>
         {% endfor %}
+        </div>
 
         <div class="mb-4">
             <div class="admin-checkbox">

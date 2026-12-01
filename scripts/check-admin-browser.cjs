@@ -28,20 +28,20 @@ async function checkPage(page, name) {
 async function checkControlScale(page, name, scale = 1) {
     const controls = await page.locator('.admin-content input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), .admin-content select, .admin-content textarea, .admin-content button[type="submit"], .admin-content a.inline-flex, .admin-content h1, .admin-checkbox label').evaluateAll(elements => elements.filter(el => el.getClientRects().length).map(el => {
         const style = getComputedStyle(el);
-        return {tag: el.tagName, font: parseFloat(style.fontSize), line: parseFloat(style.lineHeight), height: el.getBoundingClientRect().height, checkbox: el.matches('.admin-checkbox label')};
+        return {tag: el.tagName, font: parseFloat(style.fontSize), line: parseFloat(style.lineHeight), height: el.getBoundingClientRect().height, checkbox: el.matches('.admin-checkbox label'), chip: !!el.closest('[data-admin-filter-tabs]')};
     }));
     for (const control of controls) {
         if (control.tag === 'H1') {
-            assert.equal(control.font, 28 * scale, `${name}: page heading size`);
-            assert.equal(control.line, 36 * scale, `${name}: page heading line height`);
+            assert.equal(control.font, 24 * scale, `${name}: page heading size`);
+            assert.equal(control.line, 32 * scale, `${name}: page heading line height`);
             continue;
         }
-        assert.ok(control.height >= 44 * scale - 1, `${name}: control target ${JSON.stringify(control)}`);
-        const input = ['INPUT', 'SELECT', 'TEXTAREA'].includes(control.tag);
-        assert.equal(control.font, (input ? 16 : 14) * scale, `${name}: control font ${JSON.stringify(control)}`);
+        // Компактная шкала ADMIN_RULES.md: контролы 36px, чипы-фильтры 32px (WCAG 2.2 AA -- от 24px).
+        assert.ok(control.height >= (control.chip ? 32 : 36) * scale - 1, `${name}: control target ${JSON.stringify(control)}`);
+        assert.equal(control.font, 14 * scale, `${name}: control font ${JSON.stringify(control)}`);
         // Нативный select в Chromium сообщает normal вместо числового line-height.
-        if (control.tag !== 'SELECT') assert.equal(control.line, (input ? 24 : 20) * scale, `${name}: control line height`);
-        if (control.tag === 'TEXTAREA') assert.ok(control.height >= 128 * scale, `${name}: textarea size`);
+        if (control.tag !== 'SELECT') assert.equal(control.line, 20 * scale, `${name}: control line height`);
+        if (control.tag === 'TEXTAREA') assert.ok(control.height >= 96 * scale, `${name}: textarea size`);
     }
 }
 
@@ -90,7 +90,7 @@ async function checkMenu(page, name) {
         assert.equal(item.border, '0px', `${name}: ${item.text} should look like a menu item`);
         assert.equal(item.align, 'left', `${name}: ${item.text} alignment`);
         assert.equal(item.decoration, 'none', `${name}: ${item.text} decoration`);
-        assert.ok(item.height >= 44, `${name}: ${item.text} touch target`);
+        assert.ok(item.height >= 35, `${name}: ${item.text} target`);
     }
     const topLayer = await menu.evaluate(el => {
         const box = el.getBoundingClientRect();

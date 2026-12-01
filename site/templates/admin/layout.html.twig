@@ -1,4 +1,4 @@
-{% set admin_asset_version = 'e0f461e48ff7' %}
+{% set admin_asset_version = 'fed794e90a1d' %}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -43,11 +43,11 @@
                         {% include 'website/components/_logo.html.twig' with {s: 24, dark: true} only %}
                         <span class="type-t7 text-fg-secondary">Админка</span>
                     </span>
-                    <span class="inline-flex items-center rounded-md border border-border-strong min-h-11 px-3 py-1">Меню{{ counter }}</span>
+                    <span class="inline-flex items-center rounded-md border border-border-strong min-h-control-touch px-3 py-1">Меню{{ counter }}</span>
                 </summary>
                 {% include 'admin/_nav.html.twig' with {menu: menu, route: route, counter: counter, mobile: true} only %}
             </details>
-            <main class="admin-content p-4 lg:p-8" id="main" tabindex="-1">
+            <main class="admin-content p-4 lg:px-8 lg:py-6" id="main" tabindex="-1">
                 {# Сообщения всех разделов выводятся здесь, а не в каждом шаблоне. #}
                 {% include 'admin/_flash.html.twig' with {type: 'error', messages: app.flashes('error')} only %}
                 {% include 'admin/_flash.html.twig' with {type: 'success', messages: app.flashes('success')} only %}

@@ -7,10 +7,10 @@
     {% set token = csrf_token('bitrix24-settings') %}
     {% include 'admin/_page_header.html.twig' with {title: 'Настройки'} only %}
     <nav class="mb-6" aria-label="Разделы настроек">
-        <a class="inline-flex min-h-control-touch items-center rounded-md bg-navy-900 px-3 py-2 type-t6 font-semibold text-white no-underline focus-visible:shadow-focus" href="{{ path('admin_settings_bitrix24') }}" aria-current="page">Битрикс24</a>
+        <a class="inline-flex min-h-control-touch items-center rounded-md bg-navy-900 px-3 py-1 type-t6 font-semibold text-white no-underline focus-visible:shadow-focus" href="{{ path('admin_settings_bitrix24') }}" aria-current="page">Битрикс24</a>
     </nav>
 
-    <section class="max-w-container rounded-lg border bg-white p-4 md:p-6" aria-labelledby="bitrix24-title">
+    <section class="max-w-measure rounded-lg border bg-white p-4 md:p-6" aria-labelledby="bitrix24-title">
         <div class="mb-4 flex flex-wrap items-center gap-2">
             <h2 class="type-t3" id="bitrix24-title">Подключение к Битрикс24</h2>
             {% if not settings.connected %}
@@ -48,7 +48,7 @@
                 </form>
                 <form method="post" action="{{ path('admin_settings_bitrix24_disconnect') }}" onsubmit="return confirm('Удалить подключение к Битрикс24? Новые обращения перестанут уходить в CRM.')">
                     <input type="hidden" name="_token" value="{{ token }}">
-                    <button type="submit" class="inline-flex min-h-control-touch items-center justify-center rounded-md border border-error-border bg-surface px-5 py-2 type-t6 font-semibold text-error transition-colors hover:bg-error-bg focus-visible:shadow-focus">Отключить</button>
+                    <button type="submit" class="inline-flex min-h-control-touch items-center justify-center rounded-md border border-error-border bg-surface px-4 py-1 type-t6 font-semibold text-error transition-colors hover:bg-error-bg focus-visible:shadow-focus">Отключить</button>
                 </form>
             </div>
         {% endif %}

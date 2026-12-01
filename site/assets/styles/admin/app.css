@@ -12,17 +12,23 @@
 /* Слои обычного документа; popover рисуется браузером в top layer. */
 @layer base {
   :root {
-    /* Локальная шкала Admin: shared и Website остаются неизменными. */
-    --spacing-control-touch: 2.75rem;
-    --text-t5: 1rem;
-    --text-t5--line-height: 1.5rem;
+    /* Локальная шкала Admin: shared и Website остаются неизменными.
+       Компактная плотность рабочего инструмента (как GitHub Primer, Atlassian):
+       контролы 36px, текст 14px. WCAG 2.2 AA (2.5.8) требует цель от 24px. */
+    --spacing-control-touch: 2.25rem;
+    --spacing-control-sm: 2rem;
+    --text-t5: 0.875rem;
+    --text-t5--line-height: 1.25rem;
     --text-t6: 0.875rem;
     --text-t6--line-height: 1.25rem;
-    --text-t2-article: 1.75rem;
-    --text-t2-article--line-height: 2.25rem;
-    --text-t3: 1.25rem;
-    --text-t3--line-height: 1.75rem;
+    --text-t7: 0.75rem;
+    --text-t7--line-height: 1rem;
+    --text-t2-article: 1.5rem;
+    --text-t2-article--line-height: 2rem;
+    --text-t3: 1rem;
+    --text-t3--line-height: 1.5rem;
     --text-t3--font-weight: 600;
+    --text-t3--letter-spacing: 0;
     --admin-layer-navigation: 10;
     --admin-layer-skip-link: 20;
   }
@@ -30,16 +36,18 @@
 
 @layer components {
   .admin-ui { font-size: var(--text-t5); line-height: var(--text-t5--line-height); }
+  /* Подпись поля тише содержимого: 13px, обычная насыщенность, вторичный цвет. */
   .admin-content :where(label) {
     display: block;
-    margin-bottom: 0.5rem;
-    font-size: var(--text-t6);
-    line-height: var(--text-t6--line-height);
+    margin-bottom: 0.25rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
     font-weight: 500;
+    color: var(--color-fg-secondary);
   }
   .admin-content :where([id$="_help"], form ul, [role="alert"]) {
-    font-size: var(--text-t6);
-    line-height: var(--text-t6--line-height);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
   }
   .admin-content :where([id$="_help"], form ul) { margin-top: 0.25rem; }
   .admin-content :where(input[type="checkbox"], input[type="radio"]) {
@@ -49,9 +57,9 @@
   }
   /* Общие элементы разделов: одна строка классов вместо повторения в каждом шаблоне. */
   .admin-link { @apply rounded-xs text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus; }
-  .admin-field { @apply rounded-md border border-border-strong bg-white px-3 py-2 type-t5; }
+  .admin-field { @apply rounded-md border border-border-strong bg-white px-3 py-1 type-t5 text-fg; }
   .admin-table { @apply w-full border-collapse border bg-white type-t6; }
-  .admin-table :where(th) { @apply border-b border-border-subtle px-3 py-2 text-left align-middle font-semibold; }
+  .admin-table :where(th) { @apply border-b border-border-subtle px-3 py-1 text-left align-middle font-semibold text-fg-secondary; }
   .admin-table :where(td) { @apply border-b border-border-subtle px-3 py-2 align-top; }
   /* Панель предпросмотра статьи: прокручивается сама, не растягивая форму. */
   .admin-preview { max-height: 80dvh; overflow-y: auto; }
@@ -61,6 +69,9 @@
     align-items: center;
     min-height: var(--spacing-control-touch);
     margin-bottom: 0;
+    font-size: var(--text-t6);
+    line-height: var(--text-t6--line-height);
+    color: var(--color-fg);
   }
   .admin-navigation { z-index: var(--admin-layer-navigation); }
   .admin-skip-link { z-index: var(--admin-layer-skip-link); }
@@ -80,7 +91,11 @@
     max-width: 100%;
     min-height: var(--spacing-control-touch);
   }
-  .admin-content :where(textarea) { min-height: 8rem; resize: vertical; }
+  .admin-content :where(textarea) { min-height: 6rem; resize: vertical; }
+  /* iPhone увеличивает страницу при фокусе на поле со шрифтом меньше 16px: на сенсорных экранах -- 16px. */
+  @media (pointer: coarse) {
+    .admin-content :where(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) { font-size: 1rem; }
+  }
   .admin-content :where(input, select, textarea):focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
