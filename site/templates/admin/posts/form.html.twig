@@ -4,6 +4,7 @@
 
 {% block javascripts %}
     <script src="/assets/admin/tabs.js?v={{ admin_asset_version }}" defer></script>
+    <script src="/assets/admin/post-editor.js?v={{ admin_asset_version }}" defer></script>
 {% endblock %}
 
 {% block body %}
@@ -60,8 +61,23 @@
                     {% endif %}
                 {% endif %}
 
+                {% if tab.id == 'seo' %}
+                    {# Сниппет считается так же, как на сайте: пустой title -- заголовок, пустой description -- анонс,
+                       нет анонса -- общее описание сайта. post-editor.js обновляет его при вводе. #}
+                    {% set snippet_title = form.metaTitle.vars.value ?: form.title.vars.value %}
+                    {% set snippet_description = form.metaDescription.vars.value ?: form.excerpt.vars.value %}
+                    {% set snippet_slug = form.slug.vars.value ?: (post ? post.slug : '') %}
+                    <figure class="mb-6 max-w-measure rounded-md border border-border-subtle p-4" data-admin-snippet>
+                        <figcaption class="mb-3 type-t7 text-fg-secondary">Так статья может выглядеть в поиске</figcaption>
+                        <p class="line-clamp-1 type-t5 font-semibold text-accent" data-admin-snippet-title data-empty="Заголовок статьи">{{ snippet_title ?: 'Заголовок статьи' }} — Ваш Финдир</p>
+                        <p class="line-clamp-1 type-t6 text-success" data-admin-snippet-url data-base="{{ vf_site_url|replace({'https://': ''}) }}/gazeta/" data-empty="адрес-статьи">{{ vf_site_url|replace({'https://': ''}) }}/gazeta/{{ snippet_slug ?: 'адрес-статьи' }}</p>
+                        <p class="mt-1 line-clamp-2 type-t6 text-fg-secondary" data-admin-snippet-description data-empty="Описание возьмётся из общего описания сайта — лучше заполнить анонс или SEO: description.">{{ snippet_description ?: 'Описание возьмётся из общего описания сайта — лучше заполнить анонс или SEO: description.' }}</p>
+                    </figure>
+                {% endif %}
+
+                {% if tab.id == 'body' %}<div class="grid gap-6 xl:grid-cols-2">{% endif %}
                 {% for field in tab.fields %}
-                    <div class="mb-4">
+                    <div class="mb-4 min-w-0">
                         {% if 'checkbox' in field.vars.block_prefixes %}
                             <div class="admin-checkbox">
                                 {{ form_widget(field) }}
@@ -72,16 +88,37 @@
                             {{ form_widget(field, {attr: field.vars.attr|merge({class: 'admin-field w-full'})}) }}
                         {% endif %}
                         {{ form_help(field) }}
+                        {# Лимиты совпадают с PostInput; сервер проверяет их сам, счётчик только подсказывает. #}
+                        {% set limit = {metaTitle: 70, metaDescription: 170, formTitle: 120, coverAlt: 160, excerpt: 300}[field.vars.name] ?? null %}
+                        {% if limit %}
+                            {% set length = (field.vars.value ?? '')|length %}
+                            <p class="mt-1 type-t6 tabular-nums text-fg-secondary data-over:font-semibold data-over:text-error" data-admin-counter-for="{{ field.vars.id }}" data-max="{{ limit }}"{{ length > limit ? ' data-over' }}>{{ length }} / {{ limit }}</p>
+                        {% endif %}
                         {{ form_errors(field) }}
                     </div>
                 {% endfor %}
+                {% if tab.id == 'body' %}
+                    {# Предпросмотр без сохранения: только с JS, без него -- кнопка «Предпросмотр» вверху (сохранённый текст). #}
+                    <div class="min-w-0" data-admin-preview-panel hidden>
+                        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="type-t6 font-semibold">Предпросмотр</h3>
+                            <button class="inline-flex min-h-control-touch items-center justify-center rounded-md border border-navy-900 bg-surface px-5 py-2 type-t6 font-semibold text-navy-900 hover:bg-surface-muted focus-visible:shadow-focus" type="button" data-admin-preview-refresh data-url="{{ path('admin_post_preview_draft') }}" data-token="{{ csrf_token('post-preview') }}">Обновить предпросмотр</button>
+                        </div>
+                        <div class="admin-preview min-w-0 rounded-md border border-border-subtle p-4" data-admin-preview aria-live="polite">
+                            <p class="type-t6 text-fg-secondary">Нажмите «Обновить предпросмотр», чтобы увидеть текст так, как он будет выглядеть на сайте. Сохранять для этого не нужно.</p>
+                        </div>
+                    </div>
+                    </div>
+                {% endif %}
             </section>
         {% endfor %}
 
         {{ form_rest(form) }}
-        <div class="flex flex-wrap gap-2">
+        {# Кнопка сохранения всегда на экране: длинный текст не уводит её за край. #}
+        <div class="sticky bottom-0 -mx-4 -mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-lg border-t border-border-subtle bg-white px-4 py-3 md:-mx-6 md:-mb-6 md:px-6" data-admin-save-bar>
             {% include 'admin/_button.html.twig' with {label: post ? 'Сохранить' : 'Создать черновик', variant: 'primary'} only %}
             <a class="type-t6 text-fg-secondary" href="{{ path('admin_post_list') }}">К списку</a>
+            <span class="type-t6 font-semibold text-fg" data-admin-dirty role="status" hidden>Есть несохранённые изменения</span>
         </div>
     {{ form_end(form) }}
 {% endblock %}

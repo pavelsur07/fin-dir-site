@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Publication\Controller\Admin;
 
+use App\Publication\Query\AdminPostCounts\AdminPostCountsQuery;
 use App\Publication\Query\AdminPostList\AdminPostListCriteria;
 use App\Publication\Query\AdminPostList\AdminPostListQuery;
 use App\Publication\Query\AdminPostList\AdminPostSort;
@@ -19,7 +20,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 final class PostListController extends AbstractController
 {
     #[Route('/admin/posts', name: 'admin_post_list', methods: ['GET'])]
-    public function __invoke(Request $request, AdminPostListQuery $query): Response
+    public function __invoke(Request $request, AdminPostListQuery $query, AdminPostCountsQuery $counts): Response
     {
         // getEnum/getInt отвечают 400 на неизвестный статус, сортировку и нечисловую страницу.
         $criteria = new AdminPostListCriteria(
@@ -36,6 +37,7 @@ final class PostListController extends AbstractController
         return $this->render('admin/posts/list.html.twig', [
             'pager' => $query->paginate($criteria),
             'criteria' => $criteria,
+            'counts' => $counts->get(),
             'statuses' => PostStatus::cases(),
             'sorts' => AdminPostSort::cases(),
             'status_actions' => $statusActions,

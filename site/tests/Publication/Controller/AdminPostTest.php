@@ -43,6 +43,7 @@ final class AdminPostTest extends WebTestCase
         yield 'редактирование' => ['GET', '/admin/posts/1/edit'];
         yield 'предпросмотр' => ['GET', '/admin/posts/1/preview'];
         yield 'публикация' => ['POST', '/admin/posts/1/publish'];
+        yield 'предпросмотр без сохранения' => ['POST', '/admin/posts/preview-draft'];
     }
 
     #[DataProvider('protectedRoutes')]
@@ -130,9 +131,9 @@ final class AdminPostTest extends WebTestCase
      */
     public static function rowMenus(): iterable
     {
-        yield 'черновик' => ['draft', ['Редактировать', 'Опубликовать', 'В архив']];
-        yield 'опубликована' => ['published', ['Редактировать', 'Снять с публикации', 'В архив']];
-        yield 'в архиве' => ['archived', ['Редактировать', 'Вернуть в черновики']];
+        yield 'черновик' => ['draft', ['Редактировать', 'Предпросмотр', 'Опубликовать', 'В архив']];
+        yield 'опубликована' => ['published', ['Редактировать', 'Предпросмотр', 'Снять с публикации', 'В архив']];
+        yield 'в архиве' => ['archived', ['Редактировать', 'Предпросмотр', 'Вернуть в черновики']];
     }
 
     /**
@@ -162,8 +163,9 @@ final class AdminPostTest extends WebTestCase
         self::assertCount(0, $cell->filter('button, a')->reduce(static fn ($node) => null === $node->closest('[data-admin-row-menu]')));
         $menu = $cell->filter('details > #post-actions-'.$id);
         self::assertSame($items, $menu->filter('a, button')->each(static fn ($node) => trim($node->text())));
-        self::assertSame('/admin/posts/'.$id.'/edit', $menu->filter('a')->attr('href'));
-        self::assertCount(\count($items) - 1, $menu->filter('form[method="post"] input[name="_token"]'));
+        self::assertSame(['/admin/posts/'.$id.'/edit', '/admin/posts/'.$id.'/preview'], $menu->filter('a')->each(static fn ($node) => $node->attr('href')));
+        // Переходы -- ссылки, смена статуса -- POST-формы с CSRF.
+        self::assertCount(\count($items) - 2, $menu->filter('form[method="post"] input[name="_token"]'));
     }
 
     public function testStatusChangeOfUnknownPostIsNotFound(): void
@@ -319,6 +321,78 @@ final class AdminPostTest extends WebTestCase
         self::assertSelectorTextContains('article h2', 'Раздел');
         self::assertCount(0, $crawler->filter('article script'));
         self::assertCount(0, $crawler->filter('article a[href^="javascript"]'));
+    }
+
+    public function testDraftPreviewRendersCurrentTextWithoutSaving(): void
+    {
+        $id = $this->persist(PostBuilder::aPost()->withSlug('draft-preview')->withBody('Сохранённый текст')->build());
+        $this->logIn();
+        $crawler = $this->client->request('GET', '/admin/posts/'.$id.'/edit');
+        $token = $crawler->filter('[data-admin-preview-refresh]')->attr('data-token');
+        self::assertSame('/admin/posts/preview-draft', $crawler->filter('[data-admin-preview-refresh]')->attr('data-url'));
+
+        $crawler = $this->client->request('POST', '/admin/posts/preview-draft', [
+            '_token' => $token,
+            'body' => "## Новый раздел\n\n<script>alert(1)</script>\n\n[ссылка](javascript:alert(1))",
+        ]);
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('no-store', (string) $this->client->getResponse()->headers->get('Cache-Control'));
+        self::assertSelectorTextContains('h2', 'Новый раздел');
+        self::assertCount(0, $crawler->filter('script'));
+        self::assertCount(0, $crawler->filter('a[href^="javascript"]'));
+        // Предпросмотр ничего не сохраняет.
+        self::assertSame('Сохранённый текст', self::getContainer()->get(EntityManagerInterface::class)->getConnection()
+            ->fetchOne('SELECT body FROM publication_post WHERE id = ?', [$id]));
+    }
+
+    public function testDraftPreviewRejectsForgedTokenAndTooLongText(): void
+    {
+        $this->logIn();
+        $crawler = $this->client->request('GET', '/admin/posts/new');
+        $token = (string) $crawler->filter('[data-admin-preview-refresh]')->attr('data-token');
+
+        $this->client->request('POST', '/admin/posts/preview-draft', ['_token' => 'forged', 'body' => 'Текст']);
+        self::assertResponseStatusCodeSame(403);
+
+        $this->client->request('POST', '/admin/posts/preview-draft', ['_token' => $token, 'body' => str_repeat('а', 100001)]);
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testListTabsCountStatusesAndHeadersSort(): void
+    {
+        $this->persist(PostBuilder::aPost()->withTitle('Черновик один')->withSlug('count-draft-1')->build());
+        $this->persist(PostBuilder::aPost()->withTitle('Черновик два')->withSlug('count-draft-2')->build());
+        $this->persist(PostBuilder::aPost()->withTitle('Опубликованная')->withSlug('count-published')->published()->build());
+        $this->logIn();
+
+        $crawler = $this->client->request('GET', '/admin/posts');
+        $count = static fn (string $label): string => trim($crawler->filter('[data-admin-filter-tabs] a:contains("'.$label.'") span')->text());
+        self::assertSame('3', $count('Все'));
+        self::assertSame('2', $count('Черновик'));
+        self::assertSame('1', $count('Опубликовано'));
+        self::assertSame('descending', $crawler->filter('th[aria-sort]')->attr('aria-sort'));
+        self::assertStringContainsString('Изменена', $crawler->filter('th[aria-sort]')->text());
+
+        $crawler = $this->client->request('GET', (string) $crawler->filter('th a:contains("Заголовок")')->attr('href'));
+        self::assertSame('ascending', $crawler->filter('th[aria-sort]')->attr('aria-sort'));
+        self::assertSame(['Опубликованная', 'Черновик два', 'Черновик один'], $crawler->filter('tbody td.admin-cell-text > a')->each(static fn ($node) => trim($node->text())));
+    }
+
+    public function testSeoTabShowsCountersAndSearchSnippetWithFallbacks(): void
+    {
+        $id = $this->persist(PostBuilder::aPost()->withTitle('Как считать ДДС')->withSlug('dds')->withExcerpt('Короткий анонс')->build());
+        $this->logIn();
+
+        $this->client->request('GET', '/admin/posts/'.$id.'/edit');
+
+        self::assertSelectorTextSame('[data-admin-counter-for="post_metaTitle"]', '0 / 70');
+        self::assertSelectorTextSame('[data-admin-counter-for="post_excerpt"]', '14 / 300');
+        self::assertSelectorTextSame('[data-admin-snippet-title]', 'Как считать ДДС — Ваш Финдир');
+        self::assertSelectorTextSame('[data-admin-snippet-url]', 'vashfindir.ru/gazeta/dds');
+        self::assertSelectorTextSame('[data-admin-snippet-description]', 'Короткий анонс');
+        self::assertSelectorExists('[data-admin-save-bar] button[type="submit"]');
+        self::assertSelectorExists('script[src^="/assets/admin/post-editor.js?v="]');
     }
 
     public function testFormIsSplitIntoTabs(): void

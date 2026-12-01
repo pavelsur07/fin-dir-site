@@ -1,0 +1,7 @@
+{# Фрагмент для панели предпросмотра в редакторе. body_html -- выход MarkdownRenderer:
+   HTML из текста вырезан, небезопасные ссылки отброшены. #}
+{% if body_html|trim is empty %}
+    <p class="type-t6 text-fg-secondary">Текст пустой.</p>
+{% else %}
+    {{ body_html|raw }}
+{% endif %}
