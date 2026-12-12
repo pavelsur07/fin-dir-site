@@ -22,7 +22,7 @@
             </ul>
             <h2 class="relative max-w-4/5 font-display type-t2-article text-balance text-white lg:type-t2" id="lead-modal-title">Покажем, где ваш бизнес теряет прибыль</h2>
             <ul class="relative flex max-w-3/5 flex-col gap-2 lg:gap-3">
-                {% for point in ['Разберём движение денег и прибыль по направлениям', 'Покажем кабинет на примере ваших цифр', 'Для селлеров — маржа до CM3 по товарам'] %}
+                {% for point in ['Разберём движение денег и прибыль по направлениям', 'Покажем кабинет на примере ваших цифр', 'Для селлеров — валовая маржа по каждому SKU'] %}
                     <li class="flex gap-2 type-t6 text-cobalt-100 lg:type-t5">
                         {% include 'website/components/_icon.html.twig' with {name: 'check', class: 'mt-1 size-icon-sm shrink-0 text-cobalt-300'} only %}
                         <span>{{ point }}</span>
