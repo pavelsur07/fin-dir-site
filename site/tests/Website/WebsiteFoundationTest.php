@@ -88,11 +88,13 @@ final class WebsiteFoundationTest extends WebTestCase
         $hero = 'main [data-vf-section="hero"]';
         $heroFacts = self::getContainer()->get(Environment::class)->getGlobals()['vf_trust_facts']['hero'];
         $clientCount = $heroFacts[0]['value'];
-        self::assertSelectorTextSame($hero.' a[href="#lead-form"][data-vf-lead-modal-open]', 'Записаться на диагностику');
-        // Вариант A (docs/plan/Stage_Hero_Variant_A.md): без надзаголовка и строки гарантии, подзаголовок с «cashflow».
+        self::assertSelectorTextSame($hero.' a[href="#lead-form"][data-vf-lead-modal-open]', 'Получить бесплатный разбор');
+        self::assertSelectorTextContains($hero, 'За 40 минут обсудим финансы вашего бизнеса и определим, с чего начать внедрение управленческого учёта.');
+        self::assertSelectorTextContains('[data-vf-desktop-navigation]', 'Бесплатный разбор ваших цифр за 40 минут');
+        self::assertSelectorTextContains('#lead-modal [aria-label="Условия разбора"]', '40 минут');
         self::assertSelectorTextNotContains($hero, 'Не найдём точки роста, вернём оплату первого месяца');
         self::assertSelectorTextNotContains($hero, 'Для бизнеса с оборотом');
-        self::assertSelectorTextContains($hero.' p', 'Финдир и аналитик планируют ваш cashflow, считают маржу и ищут точки роста. Все цифры в онлайн сервисе.');
+        self::assertSelectorTextContains($hero.' h1 + p + p', 'Посчитаем прибыль, спланируем платежи и покажем, сколько денег можно вывести из бизнеса.');
         self::assertSelectorTextContains($hero, $clientCount);
         self::assertSelectorTextNotContains($hero, 'по данным на');
         self::assertSelectorCount(1, $hero.' ul[aria-label="Опыт в цифрах"] li:first-child br');

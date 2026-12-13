@@ -1,4 +1,4 @@
-{% set vf_asset_version = 'faaa34a98a51' %}
+{% set vf_asset_version = 'f6fdff7a3eb1' %}
 <!doctype html>
 {# Отступ якорей под липкой шапкой задаёт scroll-mt-sticky на самих целях (H2 статьи, разделы политики): 88 < 1024, 96 с lg. #}
 <html lang="ru">
@@ -86,7 +86,7 @@
                 {key: 'about', label: 'О Компании', href: '/about'},
             ],
             cta: {label: 'Личный кабинет', href: 'https://app.vashfindir.ru/'},
-            consult: {title: 'Не знаете, что выбрать?', text: 'Бесплатный разбор ваших цифр за 45 минут', label: 'Записаться', mobile_label: 'Записаться на разбор', href: path('home') ~ '#lead-form'},
+            consult: {title: 'Не знаете, что выбрать?', text: 'Бесплатный разбор ваших цифр за ' ~ vf_review_duration, label: 'Записаться', mobile_label: 'Записаться на разбор', href: path('home') ~ '#lead-form'},
             active_key: active_key|trim,
             current_path: app.request.pathinfo,
         } only %}

@@ -16,7 +16,7 @@
                 {% include 'website/components/_logo.html.twig' with {dark: true, s: 28, lazy: true} only %}
             </div>
             <ul class="relative flex flex-wrap gap-2 pr-12 lg:pr-0" aria-label="Условия разбора">
-                {% for chip in ['Бесплатно', '45 минут', 'Онлайн'] %}
+                {% for chip in ['Бесплатно', vf_review_duration, 'Онлайн'] %}
                     <li class="inline-flex min-h-control-sm items-center rounded-full bg-white/15 px-3 type-t7 font-semibold text-white">{{ chip }}</li>
                 {% endfor %}
             </ul>
