@@ -30,10 +30,10 @@ final class CookieNoticeTest extends WebTestCase
         // Раздел 15: появление fade (только opacity), карточка surface-raised с рамкой border-subtle, radius lg, shadow md.
         self::assertSelectorExists('#cookieNotice[hidden].opacity-0.data-visible\\:opacity-100.duration-base');
         self::assertSelectorNotExists('#cookieNotice.translate-y-4');
-        self::assertSelectorExists('#cookieNotice > div.rounded-lg.border.border-border-subtle.bg-surface-raised.shadow-md.p-5.gap-4');
-        // Обе кнопки secondary; на узком экране они стоят друг под другом и не создают горизонтальную прокрутку.
-        self::assertSelectorExists('#cookieNotice .flex.flex-col.gap-2 #cookieNecessary.flex-1.min-h-11.rounded-md[data-vf-variant="secondary"]');
-        self::assertSelectorExists('#cookieNotice .flex.flex-col.gap-2 #cookieAccept.flex-1.min-h-11.rounded-md[data-vf-variant="secondary"]');
+        self::assertSelectorExists('#cookieNotice > div.rounded-lg.border.border-border-subtle.bg-surface-raised.shadow-md.p-2.gap-2');
+        // Обе кнопки secondary в равных колонках, включая мобильную раскладку.
+        self::assertSelectorExists('#cookieNotice .grid.grid-cols-2.gap-2 #cookieNecessary.min-w-0.min-h-11.rounded-md[data-vf-variant="secondary"]');
+        self::assertSelectorExists('#cookieNotice .grid.grid-cols-2.gap-2 #cookieAccept.min-w-0.min-h-11.rounded-md[data-vf-variant="secondary"]');
         self::assertSelectorNotExists('#cookieClose, #cookieNotice button[aria-label*="Закрыть"], #cookieNotice .bg-overlay');
 
         $root = (string) self::getContainer()->getParameter('kernel.project_dir');
@@ -89,30 +89,25 @@ final class CookieNoticeTest extends WebTestCase
 
     /**
      * WCAG 2.4.11: открытый баннер не должен закрывать элемент в фокусе.
-     * sticky в конце body занимает место в потоке (футер не перекрыт), а для
+     * на мобильном баннер занимает место в потоке, на десктопе для
      * элементов в середине страницы navigation.js докручивает прокрутку сам:
      * браузер не прокручивает к элементу, который уже в пределах экрана.
      */
     public function testNoticeDoesNotObscureFocusedElement(): void
     {
         $client = static::createClient();
-        $crawler = $client->request('GET', '/');
+        $client->request('GET', '/');
 
-        // Раздел 15: карточка fixed слева снизу с отступом 16 (ниже md -- на всю ширину минус 16), над липкой шапкой z-40.
-        self::assertSelectorExists('body > #cookieNotice.fixed.bottom-4.inset-x-4.z-50.md\\:right-auto.md\\:max-w-modal-sm');
-        self::assertSelectorNotExists('#cookieNotice.sticky');
-        // Баннер остаётся последним элементом body.
-        $elements = array_values(array_filter(
-            $crawler->filter('body > *')->each(static fn ($node): string => $node->nodeName().'#'.$node->attr('id')),
-            static fn (string $element): bool => !str_starts_with($element, 'script#'),
-        ));
-        self::assertSame('div#cookieNotice', end($elements));
-        // На короткой странице футер и баннер прижаты к низу экрана, а не висят посередине.
+        // На мобильном уведомление находится в потоке перед main; fixed применяется только с md.
+        self::assertSelectorExists('body > #cookieNotice.md\\:fixed.md\\:bottom-4.md\\:inset-x-4.md\\:z-50.md\\:right-auto.md\\:max-w-modal-sm + main');
+        self::assertSelectorNotExists('#cookieNotice.fixed, #cookieNotice.sticky');
+        // На короткой странице футер прижат к низу экрана.
         self::assertSelectorExists('body.flex.min-h-dvh.flex-col > main#main-content.flex-1');
 
         $script = (string) file_get_contents(self::getContainer()->getParameter('kernel.project_dir').'/assets/scripts/website/navigation.js');
         self::assertStringContainsString("document.addEventListener('focusin', keepFocusAboveNotice)", $script);
         // Карточка у левого края мешает только тому, что пересекается с ней по горизонтали.
+        self::assertStringContainsString("getComputedStyle(cookieNotice).position !== 'fixed'", $script);
         self::assertStringContainsString('rect.left < card.right && rect.right > card.left', $script);
         // Только клавиатурный фокус: докрутка под мышью увела бы клик мимо цели.
         self::assertStringContainsString("target.matches(':focus-visible')", $script);

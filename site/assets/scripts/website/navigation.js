@@ -283,6 +283,8 @@
         const cookieStorageKey = 'vf_cookie_choice';
         const legacyStorageKey = 'vf_cookie_notice_accepted';
         const choiceLifetime = 365 * 24 * 60 * 60 * 1000;
+        let settingsOpener = null;
+        let hideTimer;
 
         const saveCookieChoice = (choice) => {
             try {
@@ -346,7 +348,8 @@
             const target = event.target;
             // Только клавиатурный фокус: докрутка между mousedown и mouseup увела бы клик мимо цели.
             // Открытый dialog (мобильное меню) в top layer, баннер его не закрывает.
-            if (!(target instanceof HTMLElement) || cookieNotice.contains(target)
+            if (getComputedStyle(cookieNotice).position !== 'fixed'
+                || !(target instanceof HTMLElement) || cookieNotice.contains(target)
                 || !target.matches(':focus-visible') || target.closest('dialog[open]')) {
                 return;
             }
@@ -370,6 +373,7 @@
             if (!cookieNotice || (!force && hasCookieChoice())) {
                 return;
             }
+            window.clearTimeout(hideTimer);
             cookieNotice.hidden = false;
             document.addEventListener('focusin', keepFocusAboveNotice);
             // Reflow фиксирует стартовое состояние (opacity-0), иначе fade не проигрывается.
@@ -386,13 +390,22 @@
             document.removeEventListener('focusin', keepFocusAboveNotice);
             // Фокус на кнопке, которая сейчас спрячется, ушёл бы на body и сбросил порядок Tab.
             const main = document.getElementById('main-content');
-            if (main && cookieNotice.contains(document.activeElement)) {
+            const restoreFocus = cookieNotice.contains(document.activeElement);
+            const inFlow = getComputedStyle(cookieNotice).position !== 'fixed';
+            delete cookieNotice.dataset.visible;
+            if (inFlow) {
+                cookieNotice.hidden = true;
+            } else {
+                hideTimer = window.setTimeout(() => {
+                    cookieNotice.hidden = true;
+                }, 250);
+            }
+            if (restoreFocus && settingsOpener) {
+                settingsOpener.focus();
+            } else if (main && restoreFocus) {
                 main.focus({ preventScroll: true });
             }
-            delete cookieNotice.dataset.visible;
-            window.setTimeout(() => {
-                cookieNotice.hidden = true;
-            }, 250);
+            settingsOpener = null;
         };
 
         const chooseCookies = (choice) => () => {
@@ -425,9 +438,13 @@
         // Ссылка «Настройки cookie» в футере: выбор можно изменить в любой момент.
         document.querySelectorAll('[data-vf-cookie-settings]').forEach((button) => {
             button.addEventListener('click', () => {
+                settingsOpener = button;
                 showCookieNotice(true);
-                if (cookieAccept) {
-                    cookieAccept.focus({ preventScroll: true });
+                if (cookieNecessary) {
+                    if (getComputedStyle(cookieNotice).position !== 'fixed') {
+                        cookieNotice.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    }
+                    cookieNecessary.focus({ preventScroll: true });
                 }
             });
         });

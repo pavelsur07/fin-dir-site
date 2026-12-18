@@ -1,4 +1,4 @@
-{% set vf_asset_version = 'f6fdff7a3eb1' %}
+{% set vf_asset_version = '1491b4d4858b' %}
 <!doctype html>
 {# Отступ якорей под липкой шапкой задаёт scroll-mt-sticky на самих целях (H2 статьи, разделы политики): 88 < 1024, 96 с lg. #}
 <html lang="ru">
@@ -62,7 +62,7 @@
         <script src="/assets/website/metrika.js?v={{ vf_asset_version }}" defer></script>
     {% endblock %}
 </head>
-{# Колонка на всю высоту экрана: на короткой странице футер и баннер cookie прижаты к низу. #}
+{# Колонка на всю высоту экрана: на короткой странице футер прижат к низу. #}
 <body class="flex min-h-dvh flex-col bg-paper font-sans text-navy-900">
     <a class="fixed top-2 left-2 z-50 -translate-y-24 rounded-sm bg-white px-4 py-2 focus:translate-y-0" href="#main-content">Перейти к содержанию</a>
 
@@ -91,6 +91,8 @@
             current_path: app.request.pathinfo,
         } only %}
     {% endblock %}
+
+    {% include 'website/components/_cookie.html.twig' with {privacy_href: cookie_privacy_href|default(path('privacy'))} only %}
 
     {# tabindex="-1": цель фокуса для «Перейти к содержанию» и после закрытия баннера cookie. #}
     <main id="main-content" class="flex-1 focus:outline-hidden {% block main_class %}{% endblock %}" tabindex="-1">
@@ -139,8 +141,6 @@
         {{ lead_modal_html }}
         <script src="/assets/website/lead-modal.js?v={{ vf_asset_version }}" defer></script>
     {% endif %}
-
-    {% include 'website/components/_cookie.html.twig' with {privacy_href: cookie_privacy_href|default(path('privacy'))} only %}
 
     {% block javascripts %}
         <script src="/assets/website/navigation.js?v={{ vf_asset_version }}" defer></script>

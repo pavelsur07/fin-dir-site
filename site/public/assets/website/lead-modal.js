@@ -22,7 +22,8 @@
     const fields = dialog.querySelector('[data-vf-lead-modal-fields]');
     const success = dialog.querySelector('[data-vf-lead-success]');
     const nameInput = dialog.querySelector('input[name="name"]');
-    // Мышь и точный указатель: на сенсорных экранах автопоказ не ставит фокус в поле, чтобы не поднимать клавиатуру.
+    const scroller = dialog.querySelector('[data-vf-lead-modal-scroll]');
+    // На сенсорном экране не поднимаем клавиатуру до явного выбора поля.
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     let opener = null;
     let submittedThisOpen = false;
@@ -83,7 +84,8 @@
         success.hidden = true;
         document.documentElement.classList.add(scrollLockClass);
         dialog.showModal();
-        if (source === 'auto' && !finePointer) {
+        scroller.scrollTop = 0;
+        if (!finePointer) {
             dialog.focus({ preventScroll: true });
         } else {
             nameInput.focus({ preventScroll: true });
@@ -181,6 +183,8 @@
     const tryAutoShow = (trigger) => {
         const busy = dialog.open
             || document.querySelector('dialog[open]') !== null
+            // Якорный переход -- пользователь читает выбранный раздел.
+            || window.location.hash !== ''
             || (cookieNotice && !cookieNotice.hidden)
             || (document.activeElement instanceof Element && document.activeElement.matches('input, textarea, select'))
             || leadFormVisible()
