@@ -2,7 +2,7 @@
     Общая часть формы заявки (POST /lead) без тега <form>: hidden-поля, honeypot, имя, вопросы, контакт, задача, согласие, кнопка, статусы.
     Используется в sections/_lead_form и sections/_lead_modal: контракт полей и data-vf-* хуки одни.
     Вход: id -- префикс id полей, definition -- LeadFormDefinition, tone ('default' | 'muted'), with_contact_type -- переключатель Телефон/Telegram,
-    with_task, link_class -- классы ссылок согласия, agreement_after_submit, submit_label, submit_size, submit_arrow,
+    with_task, link_class -- классы ссылок согласия, submit_label, submit_size, submit_arrow,
     with_status (false -- блоки успеха и ошибки выводит вызывающий шаблон), note.
 #}
 {% set field_tone = tone|default('default') %}
@@ -85,7 +85,7 @@
                     label: 'Телефон, email или Telegram',
                     tone: field_tone,
                     required: true,
-                    placeholder: 'Телефон, email или @telegram',
+                    placeholder: 'Ваш контакт',
                     analytics_private: true,
                 } only %}
                 {% if with_task ?? true %}
@@ -110,9 +110,8 @@
                 required: true,
             } only %}
             {% endset %}
-            {% if not agreement_after_submit|default(false) %}{{ agreement }}{% endif %}
+            {{ agreement }}
             {% include 'website/components/_button.html.twig' with {label: submit_label, type: 'submit', variant: 'primary', size: submit_size|default('lg'), arrow: submit_arrow|default(false), class: 'w-full'} only %}
-            {% if agreement_after_submit|default(false) %}{{ agreement }}{% endif %}
             {% if with_status ?? true %}
             <p class="rounded-md border border-success-border bg-success-bg p-4 type-t6 text-success" role="status" data-vf-lead-success hidden>Спасибо! Заявка отправлена, мы свяжемся с вами в ближайшее время.</p>
             <p class="rounded-md border border-error-border bg-error-bg p-4 type-t6 text-error" role="alert" data-vf-lead-error hidden></p>
