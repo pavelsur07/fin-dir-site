@@ -48,7 +48,7 @@ services:
       - ./site/public:/app/public:ro
       # Обложки статей: пишет php-fpm, nginx только раздаёт.
       - site_uploads:/app/public/uploads:ro
-      - ./site/docker/common/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./site/docker/common/nginx:/etc/nginx/conf.d:ro
     depends_on:
       - site-php-fpm
     networks:
