@@ -19,6 +19,22 @@ final class PostRepository
         return $this->entityManager->find(Post::class, $id) ?? throw new PostNotFound($id);
     }
 
+    /** @return list<Post> */
+    public function findLegacyCovers(): array
+    {
+        /** @var list<Post> $posts */
+        $posts = $this->entityManager->createQueryBuilder()
+            ->select('p')
+            ->from(Post::class, 'p')
+            ->where('p.coverFile LIKE :legacy')
+            ->setParameter('legacy', '%.png')
+            ->orderBy('p.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $posts;
+    }
+
     public function slugExists(string $slug): bool
     {
         // count(), а не findOneBy(): чужая статья не попадает в Unit of Work сценария.

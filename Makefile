@@ -280,6 +280,17 @@ php-deployed-check:
 	$(PROD_DC) run --rm -T site-php-cli php < scripts/check-php-runtime.php
 	$(PROD_DC) run --rm -T site-php-cli php < scripts/check-documentation-mcp.php
 
+# Run the idempotent legacy cover backfill against the volume mounted by both live FPM replicas.
+.PHONY: site-post-cover-optimize-production
+site-post-cover-optimize-production:
+	@set -eu; printf '%s\n' "$$IMAGE_TAG" | grep -Eq '^sha-[0-9a-f]{40}$$'; \
+	ids=$$($(PROD_DC) ps -q site-php-fpm); test "$$(echo "$$ids" | wc -w)" -eq 2; \
+	for container in $$ids; do \
+		test "$$(docker inspect --format '{{.Config.Image}}' "$$container")" = "ghcr.io/$$GHCR_OWNER/vashfindir-site-php-fpm:$$IMAGE_TAG"; \
+		test "$$(docker inspect --format '{{range .Mounts}}{{if and (eq .Destination "/app/public/uploads") (eq .Type "volume")}}{{.Name}}{{end}}{{end}}' "$$container")" = vashfindir_site_uploads; \
+	done
+	$(PROD_DC) run --rm -T --no-deps --pull never --volume vashfindir_site_uploads:/app/public/uploads site-php-cli php bin/console app:post:optimize-legacy-covers --no-interaction --apply
+
 # Reuse the deployed scheduler and its lock, environment and journal.
 .PHONY: site-lead-purge-production
 site-lead-purge-production:

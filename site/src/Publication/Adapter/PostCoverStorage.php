@@ -18,6 +18,16 @@ final class PostCoverStorage
     ) {
     }
 
+    /** Создаёт варианты прежней обложки, сохраняя исходный PNG доступным. */
+    public function optimizeLegacy(string $file): string
+    {
+        if (!PostCover::isValidFile($file) || !str_ends_with($file, '.png')) {
+            throw new \InvalidArgumentException('Invalid legacy post cover filename.');
+        }
+
+        return $this->store(new File($this->directory.'/'.$file), new PostCoverCrop(PostCoverCrop::CENTER));
+    }
+
     public function store(File $file, PostCoverCrop $crop): string
     {
         $variants = $this->normalizer->normalize($file, $crop);
