@@ -1,15 +1,24 @@
-{# Запросы клиентов. Вход: title, rows [{quote, answer}]. #}
-<section class="website-container pt-section-start pb-4" aria-labelledby="service-problems">
-    <h2 class="mb-8 font-display type-t2-article md:type-t2" id="service-problems">{{ title }}</h2>
-    <dl class="border-b border-border">
-        {% for row in rows %}
-            <div class="grid gap-3 border-t border-border py-6 lg:grid-cols-2 lg:gap-10">
-                <dt class="font-display type-t3">{{ row.quote }}</dt>
-                <dd class="flex gap-3 type-t5 text-fg-secondary">
-                    {% include 'website/components/_icon.html.twig' with {name: 'arrow-right', class: 'mt-1 size-icon-md shrink-0 text-accent'} only %}
-                    {{ row.answer }}
-                </dd>
-            </div>
-        {% endfor %}
-    </dl>
+{# Запросы клиентов. Вход: title, rows [{quote, answer}]. intro и id — тёмная панель с вводным текстом и якорем. #}
+{% set panel = intro is defined %}
+{% set title_id = panel ? id ~ '-title' : 'service-problems' %}
+<section class="website-container {{ panel ? 'website-section' : 'pt-section-start pb-4' }}"{% if panel %} id="{{ id }}"{% endif %} aria-labelledby="{{ title_id }}">
+    <div class="{{ panel ? 'dark grid gap-8 rounded-xl bg-navy-900 px-5 py-8 text-white md:p-section-start lg:grid-cols-11 lg:gap-x-0' : 'contents' }}">
+        <div class="{{ panel ? 'lg:col-span-5 lg:pr-8' : 'contents' }}">
+            <h2 class="font-display type-t2-article md:type-t2 {{ panel ? 'mb-4 text-balance xl:type-t1' : 'mb-8' }}" id="{{ title_id }}">{{ title }}</h2>
+            {% if panel %}<p class="type-t4 text-navy-200">{{ intro }}</p>{% endif %}
+        </div>
+        <dl class="border-b {{ panel ? 'border-navy-700 lg:col-span-6 lg:ml-8' : 'border-border' }}">
+            {% for row in rows %}
+                <div class="grid border-t {{ panel ? 'gap-2 border-navy-700 py-5' : 'gap-3 border-border py-6 lg:grid-cols-2 lg:gap-10' }}">
+                    <dt class="font-display type-t3">{{ row.quote }}</dt>
+                    <dd class="type-t5 {{ panel ? 'text-navy-200' : 'flex gap-3 text-fg-secondary' }}">
+                        {% if not panel %}
+                            {% include 'website/components/_icon.html.twig' with {name: 'arrow-right', class: 'mt-1 size-icon-md shrink-0 text-accent'} only %}
+                        {% endif %}
+                        {{ row.answer }}
+                    </dd>
+                </div>
+            {% endfor %}
+        </dl>
+    </div>
 </section>

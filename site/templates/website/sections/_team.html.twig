@@ -1,24 +1,39 @@
 {#
     Секция «Команда». Карточка сотрудника — раздел 19 дизайн-системы (фото 4:5, имя, должность, опыт).
     Аргументы: title, subtitle, people, id (необязательно, id заголовка; по умолчанию home-team-title) [{name, role, experience, photo}].
+    principles [{title, text}] и anchor — текст рядом с компактными фото, якорь на секции.
     photo пустое — плейсхолдер с инициалами.
 #}
-<section class="bg-surface website-section" aria-labelledby="{{ id|default('home-team-title') }}">
-    <div class="website-container">
-        <h2 id="{{ id|default('home-team-title') }}" class="font-display font-extrabold scroll-mt-24 type-t2-article text-fg md:type-t2">{{ title }}</h2>
-        <p class="mt-3 mb-12 max-w-measure type-t4 text-fg-secondary">{{ subtitle }}</p>
-        <ul class="grid grid-cols-2 gap-x-3 gap-y-8 md:gap-x-6 lg:grid-cols-4">
+{% set compact = principles is defined %}
+{% set title_id = compact ? anchor ~ '-title' : id|default('home-team-title') %}
+<section class="bg-surface website-section scroll-mt-sticky"{% if compact %} id="{{ anchor }}"{% endif %} aria-labelledby="{{ title_id }}">
+    <div class="website-container{{ compact ? ' grid gap-y-10 lg:grid-cols-12 lg:items-start' : '' }}">
+        <div class="{{ compact ? 'lg:col-span-5 lg:pr-6' : 'contents' }}">
+            <h2 id="{{ title_id }}" class="font-display font-extrabold scroll-mt-24 type-t2-article text-fg md:type-t2{{ compact ? ' xl:type-t1' : '' }}">{{ title }}</h2>
+            <p class="mt-3 {{ compact ? 'mb-5' : 'mb-12' }} max-w-measure type-t4 text-fg-secondary">{{ subtitle }}</p>
+            {% if compact %}
+                <ul>
+                    {% for principle in principles %}
+                        <li class="border-b border-border-subtle py-4">
+                            <h3 class="type-t5 font-semibold">{{ principle.title }}</h3>
+                            <p class="mt-1 type-t6 text-fg-secondary">{{ principle.text }}</p>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+        <ul class="grid grid-cols-2 {{ compact ? 'gap-4 md:grid-cols-4 lg:col-span-7 lg:pl-10' : 'gap-x-3 gap-y-8 md:gap-x-6 lg:grid-cols-4' }}">
             {% for person in people %}
                 {% set initials = person.name|replace({'[': '', ']': ''})|split(' ')|map(word => word|first|upper)|join('')|slice(0, 2) %}
-                <li class="flex flex-col gap-4">
-                    <div class="flex aspect-portrait items-center justify-center overflow-hidden rounded-lg bg-border-subtle">
+                <li class="flex flex-col {{ compact ? 'gap-2' : 'gap-4' }}">
+                    <div class="flex aspect-portrait items-center justify-center overflow-hidden rounded-lg {{ compact ? 'bg-navy-100' : 'bg-border-subtle' }}">
                         {% if person.photo|default(null) %}
                             {% include 'website/components/_portrait.html.twig' with {
                                 src: person.photo,
                                 webp_base: person.photo_webp|default(null),
                                 alt: person.name ~ ', ' ~ person.role|lower,
                                 class: 'size-full object-cover object-top',
-                                sizes: '(min-width: 1200px) 266px, (min-width: 1024px) calc((100vw - 136px) / 4), (min-width: 768px) calc((100vw - 88px) / 2), calc((100vw - 44px) / 2)',
+                                sizes: compact ? '(min-width: 768px) 180px, 42vw' : '(min-width: 1200px) 266px, (min-width: 1024px) calc((100vw - 136px) / 4), (min-width: 768px) calc((100vw - 88px) / 2), calc((100vw - 44px) / 2)',
                             } only %}
                         {% else %}
                             <span class="type-t2 text-fg-secondary" aria-hidden="true">{{ initials }}</span>
@@ -26,8 +41,8 @@
                     </div>
                     <div class="flex flex-col gap-0.5">
                         <h3 class="type-h4 text-fg">{{ person.name }}</h3>
-                        <p class="type-t6 font-medium text-fg-muted">{{ person.role }}</p>
-                        <p class="mt-1 type-t7 font-medium text-fg-secondary">{{ person.experience }}</p>
+                        <p class="type-t6 font-medium text-fg-muted">{{ compact ? person.role|lower : person.role }}</p>
+                        {% if not compact %}<p class="mt-1 type-t7 font-medium text-fg-secondary">{{ person.experience }}</p>{% endif %}
                     </div>
                 </li>
             {% endfor %}

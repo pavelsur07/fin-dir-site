@@ -53,9 +53,28 @@ final class FinancialModelServicePageTest extends WebTestCase
         self::assertSelectorExists('link[rel="canonical"][href="https://vashfindir.ru'.self::PATH.'"]');
         self::assertSelectorExists('nav[aria-label="Хлебные крошки"] a[href="/services"]');
 
-        self::assertSelectorTextContains('#finmodel-structure-title', 'Из чего состоит финансовая модель');
-        self::assertSelectorTextContains('#finmodel-process-title', 'Этапы работы');
-        self::assertSelectorCount(3, '#finmodel-process ol > li');
+        self::assertSame([
+            'На какие вопросы отвечает модель',
+            'Из чего состоит финансовая модель',
+            'Что входит в услугу',
+            'Этапы работы',
+            'Кто делает модели',
+            'Результаты клиентов',
+            'Вопросы и ответы',
+            'Другие услуги',
+            'Обсудим вашу финансовую модель',
+        ], $client->getCrawler()->filter('main h2')->extract(['_text']));
+        self::assertSelectorTextNotContains('section[data-vf-section="hero"]', 'Финансовый директор на аутсорсинге');
+        self::assertSelectorTextContains('[data-vf-section="trust-strip"]', '500+ финансовых моделей');
+        self::assertSelectorTextContains('[data-vf-section="trust-strip"]', '230+ компаний');
+        self::assertSelectorExists('main a[href="#finmodel-team"]');
+        self::assertSelectorCount(4, '#finmodel-team img');
+        self::assertSelectorCount(3, '#finmodel-benefits dt');
+        self::assertSelectorCount(3, '#finmodel-structure dd');
+        self::assertSelectorCount(4, '#finmodel-included h3');
+        self::assertSelectorCount(3, '#finmodel-process ol > li strong:contains("На выходе:")');
+        self::assertSelectorExists('#finmodel-services a[href="/services/finansovyy-uchet"]');
+        self::assertSelectorExists('#finmodel-faq a[href="#lead-form"][data-vf-lead-modal-open]');
         self::assertSelectorCount(6, 'details[name="finmodel-faq"]');
         self::assertSelectorExists('main a[href="/services/finansovyy-direktor-na-autsorsinge"]');
         // Кнопка первого экрана открывает окно записи, без JS ведёт к форме.
@@ -64,14 +83,35 @@ final class FinancialModelServicePageTest extends WebTestCase
         self::assertSelectorExists('#lead-form form[action="/lead"][data-vf-form-key="consultation"] input[name="_token"]');
     }
 
+    public function testConsultationFormSubmitsWithConsent(): void
+    {
+        $client = static::createClient();
+        $crawler = $client->request('GET', self::PATH);
+        self::assertSelectorExists('#lead-form input[name="agreement"][required]:not([checked])');
+        $form = $crawler->filter('#lead-form button[type="submit"]')->form([
+            'name' => 'Иван',
+            'contact' => '+7 900 123-45-67',
+            'agreement' => true,
+        ]);
+        $client->submit($form, serverParameters: ['HTTP_ORIGIN' => 'http://localhost', 'HTTP_ACCEPT' => 'application/json']);
+
+        self::assertResponseStatusCodeSame(201);
+    }
+
     public function testNoMockupStubsAreVisible(): void
     {
         $client = static::createClient();
         $client->request('GET', self::PATH);
 
-        $text = (string) $client->getCrawler()->filter('main')->text();
+        $main = $client->getCrawler()->filter('main');
+        foreach ($main->filter('script') as $script) {
+            $script->parentNode?->removeChild($script);
+        }
+        $text = $main->text();
         // Заглушки макета вида «[N]+ моделей», «Срок: [уточнить]»; квадратные скобки JSON-LD сюда не относятся.
-        self::assertDoesNotMatchRegularExpression('/\[[А-Яа-яN]/u', $text);
+        self::assertStringNotContainsString('[', $text);
+        self::assertStringNotContainsString(']', $text);
+        self::assertStringNotContainsString('Почему с нами', $text);
         self::assertStringNotContainsString('Срок:', $text);
         self::assertStringNotContainsString('Заглушк', $text);
     }
@@ -97,6 +137,11 @@ final class FinancialModelServicePageTest extends WebTestCase
         self::assertNotNull($faq);
         self::assertCount(6, $faq['mainEntity']);
         self::assertSame('Чем финансовая модель отличается от бюджета?', $faq['mainEntity'][0]['name']);
+
+        $answers = array_column(array_column($faq['mainEntity'], 'acceptedAnswer'), 'text');
+        self::assertSame($answers, $crawler->filter('#finmodel-faq details p')->extract(['_text']));
+        self::assertSame('Срок зависит от того, насколько готов учёт, сколько у бизнеса направлений и сколько сценариев нужно посчитать. Точный срок называем после первой встречи, когда увидим ваши данные.', $answers[1]);
+        self::assertSame('Стоимость считаем под задачу. Она зависит от того, сколько у бизнеса направлений и товарных групп, насколько готов учёт, сколько сценариев нужно и для кого модель — для себя или для банка и инвестора. Цену называем после первой встречи, встреча бесплатная.', $answers[5]);
     }
 
     public function testCasesSectionShowsPublishedCases(): void
