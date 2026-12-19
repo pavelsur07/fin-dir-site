@@ -109,7 +109,9 @@ final class PostAiPreparationService
     public function generate(int $postId, string $id, PostAiRequest $input): array
     {
         $preparation = $this->owned($postId, $id);
-        if ($preparation->bodyHash() !== $input->bodyHash || $preparation->articleVersion() !== $input->version || null === $input->plot) {
+        // Saving editorial metadata advances the article version without changing
+        // the source text. The current version is checked when recording a new command.
+        if ($preparation->bodyHash() !== $input->bodyHash || null === $input->plot) {
             throw new PostAiFailure('stale');
         }
         // Already recorded commands can be replayed after the preparation expires.

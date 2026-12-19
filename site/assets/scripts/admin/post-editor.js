@@ -260,6 +260,7 @@
     const refresh = button('[data-ai-refresh]');
     const generate = button('[data-ai-generate]');
     const coverRefresh = button('[data-ai-cover-refresh]');
+    const coverPrepare = button('[data-ai-cover-prepare]');
     const coverStatus = find('[data-ai-cover-status]');
     const coverError = find('[data-ai-cover-error]');
     const coverView = find('[data-ai-cover-view]');
@@ -316,7 +317,22 @@
     field('removeCover')?.addEventListener('change', () => coverRevision++);
 
     const normalize = (text) => text;
-    const hash = async (text) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), value => value.toString(16).padStart(2, '0')).join('');
+    const hash = async (text) => {
+        try {
+            if (!window.crypto?.subtle) return null;
+            return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), value => value.toString(16).padStart(2, '0')).join('');
+        } catch {
+            return null;
+        }
+    };
+    const commandKey = () => {
+        if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        bytes[6] = (bytes[6] & 15) | 64;
+        bytes[8] = (bytes[8] & 63) | 128;
+        const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+        return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+    };
     const taskUrl = (id) => `${base}/${encodeURIComponent(id)}`;
     const imageUrl = (id, attempt) => `${taskUrl(id)}/covers/${encodeURIComponent(attempt)}/image`;
     const setError = (message) => {
@@ -325,7 +341,9 @@
     };
     const active = (state) => state === 'queued' || state === 'processing';
     const hasWork = () => current && (active(current.status) || current.generations.some(item => active(item.status)));
-    const activeCover = () => current?.generations.findLast(item => active(item.status));
+    const activeCover = () => current && [...current.generations].reverse().find(item => active(item.status));
+    const canApply = () => current?.status === 'ready' && (!busy || background || operationKind === 'generate' || operationKind === 'cover-use');
+    let hashAvailable = true;
 
     const feedback = (element, message, invalid = false) => {
         element.textContent = message;
@@ -339,7 +357,7 @@
         feedback(allFeedback, '');
     };
     const syncCoverStatus = () => {
-        const latest = current?.generations.at(-1);
+        const latest = current?.generations[current.generations.length - 1];
         const working = activeCover();
         const sending = busy && operationKind === 'generate';
         generate.textContent = sending ? 'Отправляем запрос…' : working
@@ -347,6 +365,8 @@
             : latest ? 'Создать ещё вариант' : 'Сгенерировать обложку';
         coverRefresh.parentElement.hidden = !latest && !current?.pending_covers?.length && coverError.hidden;
         coverRefresh.disabled = busy;
+        coverPrepare.parentElement.hidden = !current || bodyMatching || !hashAvailable;
+        coverPrepare.disabled = busy || hasWork();
         coverView.hidden = !latest;
         if (sending) {
             coverStatus.textContent = 'Отправляем утверждённый сюжет в сервис. Дождитесь подтверждения.';
@@ -362,12 +382,16 @@
             coverStatus.textContent = 'Отправка запроса ещё не подтверждена. Обновите статус или повторите сохранённую команду.';
         } else if (!coverError.hidden) {
             coverStatus.textContent = 'Не удалось завершить действие с обложкой. Проверьте сообщение ниже.';
+        } else if (!hashAvailable) {
+            coverStatus.textContent = 'Браузер не смог проверить исходный текст. Для новой генерации откройте страницу в актуальном браузере через HTTPS.';
+        } else if (current && !bodyMatching) {
+            coverStatus.textContent = latest?.status === 'ready'
+                ? 'Текст изменился. Готовый вариант можно выбрать после проверки. Для новой генерации подготовьте актуальный текст.'
+                : 'Текст изменился. Подготовьте актуальный текст для новой генерации.';
         } else if (latest) {
             coverStatus.textContent = latest.status === 'ready'
                 ? 'Обложка готова. Выберите вариант ниже, затем сохраните статью.'
                 : `Последняя генерация · ${failureLabel(latest)}`;
-        } else if (current && !matching) {
-            coverStatus.textContent = 'Текст или версия статьи изменились. Подготовьте статью заново для генерации.';
         } else {
             coverStatus.textContent = 'Обложка ещё не заказана. Запуск возможен после проверки сюжета.';
         }
@@ -379,15 +403,24 @@
             : current && active(current.status) ? 'Подготовка выполняется…' : 'Подготовить статью с ИИ';
         refresh.disabled = busy;
         select.disabled = busy;
-        const applicable = matching && current?.status === 'ready' && (!busy || background);
+        // Applying suggestions only edits the open form. The save operation still
+        // validates the current article version and all field constraints.
+        const applicable = canApply();
         applyAll.disabled = !applicable;
         fields.forEach(row => row.querySelector('button').disabled = !applicable);
-        generate.disabled = !applicable || busy || hasWork();
-        attempts.querySelectorAll('button').forEach(control => control.disabled = !bodyMatching || busy);
+        generate.disabled = !applicable || !bodyMatching || busy || hasWork();
+        attempts.querySelectorAll('button').forEach(control => control.disabled = busy);
         find('[data-ai-pending]').querySelectorAll('button').forEach(control => control.disabled = busy);
         const title = field('title').value;
         find('[data-ai-context-changed]').hidden = !current || ((current.snapshot_title === title || appliedTitle === title) && current.snapshot_rubric === rubric());
         stale.hidden = !current || matching;
+        if (current && !matching) {
+            stale.textContent = !hashAvailable
+                ? 'Не удалось проверить исходный текст в этом браузере. Готовые предложения можно применить вручную.'
+                : bodyMatching
+                    ? 'Версия статьи изменилась после подготовки, но текст совпадает. Предложения и генерация по согласованному сюжету доступны.'
+                    : 'Текст отличается от исходного. Готовые предложения можно применить вручную. Для новой генерации обложки подготовьте актуальный текст.';
+        }
         syncCoverStatus();
     };
 
@@ -402,6 +435,7 @@
         const expected = current?.body_hash;
         const digest = expected ? await hash(text) : null;
         if (sequence !== hashSequence) return false;
+        hashAvailable = !expected || digest !== null;
         bodyMatching = !!expected && digest === expected && normalize(body.value) === text;
         matching = bodyMatching && Number(field('version').value) === current.article_version;
         updateButtons();
@@ -411,6 +445,8 @@
     const request = async (url, data) => {
         let response;
         let payload;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 35000);
         try {
             response = await fetch(url, {
                 method: data ? 'POST' : 'GET',
@@ -418,10 +454,13 @@
                 credentials: 'same-origin',
                 headers: {Accept: 'application/json'},
                 redirect: 'error',
+                signal: controller.signal,
             });
             payload = await response.json();
         } catch {
             throw new Error('Не удалось получить ответ от сервера сайта.');
+        } finally {
+            clearTimeout(timeout);
         }
         if (!response.ok) {
             const failure = new Error(payload.message || 'Не удалось получить результат.');
@@ -458,12 +497,13 @@
     };
     const submit = async (url, data) => {
         const fingerprint = await hash(JSON.stringify([url, data.image_plot !== undefined ? {image_plot: data.image_plot} : data]));
+        if (!fingerprint) throw new Error('Не удалось подготовить безопасную отправку. Откройте страницу через HTTPS в актуальном браузере.');
         const existingKey = pending.get(fingerprint) || readKey(fingerprint);
         const unresolved = pending.size > 0 || [...history.values()].some(item => !item.preparation_id) || current?.pending_covers?.length;
         if (!existingKey && unresolved && !confirm('Есть запрос с неподтверждённой отправкой. Новый запрос создаст ещё одну операцию. Продолжить?')) {
             throw new Error('Восстановите предыдущую операцию или создайте новую.');
         }
-        const key = existingKey || crypto.randomUUID();
+        const key = existingKey || commandKey();
         pending.set(fingerprint, key);
         storeKey(fingerprint, key);
         let response;
@@ -537,11 +577,20 @@
                     const input = coverInput;
                     const revision = coverRevision;
                     const crop = field('coverCrop').value;
-                    if (await hash(snapshot) !== current.body_hash) throw new Error('Текст изменился.');
-                    if (Number(field('version').value) !== current.article_version && !confirm('Версия статьи изменилась, но текст совпадает. Использовать эту обложку?')) return;
-                    const response = await fetch(url, {credentials: 'same-origin', redirect: 'error'});
-                    if (!response.ok || response.headers.get('content-type') !== 'image/png') throw new Error('Не удалось получить обложку.');
-                    const blob = await response.blob();
+                    const sameBody = await hash(snapshot) === current.body_hash;
+                    if ((!sameBody || Number(field('version').value) !== current.article_version) && !confirm('Статья изменилась после подготовки. Использовать выбранную обложку?')) return;
+                    const controller = new AbortController();
+                    const timeout = setTimeout(() => controller.abort(), 35000);
+                    let blob;
+                    try {
+                        const response = await fetch(url, {credentials: 'same-origin', redirect: 'error', signal: controller.signal});
+                        if (!response.ok || response.headers.get('content-type') !== 'image/png') throw new Error('Не удалось получить обложку.');
+                        blob = await response.blob();
+                    } catch {
+                        throw new Error('Не удалось загрузить обложку. Попробуйте выбрать её ещё раз.');
+                    } finally {
+                        clearTimeout(timeout);
+                    }
                     if (blob.size > 12000000 || normalize(body.value) !== snapshot || coverRevision !== revision || field('coverCrop').value !== crop) {
                         throw new Error('Форма изменилась во время загрузки. Выберите обложку ещё раз.');
                     }
@@ -632,10 +681,10 @@
         operationKind = kind;
         const coverOperation = kind.startsWith('cover') || kind === 'generate' || (polling && !!activeCover());
         if (coverOperation || kind === 'refresh') feedback(coverError, '');
-        updateButtons();
-        setError('');
         let success = false;
         try {
+            updateButtons();
+            setError('');
             await operation();
             success = true;
         } catch (failure) {
@@ -656,15 +705,10 @@
         }
     };
 
-    const apply = async (rows, all = false) => {
-        const preparation = current;
+    const apply = (rows, all = false) => {
         const message = all ? allFeedback : rows[0].querySelector('[data-ai-field-feedback]');
-        const text = body.value;
-        const digest = await hash(text);
-        if (!preparation || digest !== preparation.body_hash || body.value !== text
-            || current?.preparation_id !== preparation.preparation_id || current.status !== 'ready'
-            || Number(field('version').value) !== preparation.article_version || (busy && !background)) {
-            feedback(message, 'Не удалось применить предложение. Проверьте актуальность подготовки и попробуйте ещё раз.', true);
+        if (!canApply()) {
+            feedback(message, 'Дождитесь получения предложений и попробуйте ещё раз.', true);
             return;
         }
         for (const row of rows) {
@@ -719,6 +763,7 @@
     }, false, 'generate'));
     refresh.addEventListener('click', () => run(loadHistory, false, 'refresh'));
     coverRefresh.addEventListener('click', () => run(loadHistory, false, 'cover-refresh'));
+    coverPrepare.addEventListener('click', () => prepare.click());
     select.addEventListener('change', () => run(async () => display(await request(taskUrl(select.value)))));
     fields.forEach(row => {
         row.querySelector('button').addEventListener('click', () => apply([row]));

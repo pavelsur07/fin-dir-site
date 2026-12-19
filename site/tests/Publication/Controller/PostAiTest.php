@@ -99,6 +99,30 @@ final class PostAiTest extends WebTestCase
         self::assertSame(1, $mock->getRequestsCount());
     }
 
+    public function testSavingArticleWithSamePreparedTextAllowsCoverGeneration(): void
+    {
+        $mock = new MockHttpClient([
+            $this->receipt(),
+            $this->response($this->preparation()), $this->response([]),
+            $this->response($this->preparation()), $this->response([]),
+            $this->receipt('cover'),
+        ]);
+        $this->useClient($mock);
+        $this->post('');
+        self::assertResponseStatusCodeSame(202);
+
+        $this->client->request('GET', '/admin/posts/'.$this->id.'/edit');
+        $this->client->submitForm('Сохранить', ['post[title]' => 'Новый заголовок', 'post[body]' => self::BODY]);
+        self::assertResponseRedirects('/admin/posts/'.$this->id.'/edit');
+
+        // A form from the previous article revision still cannot start a new paid request.
+        $this->post('/'.self::PREP.'/covers', ['image_plot' => 'Подтверждённый сюжет', 'key' => self::COVER_KEY]);
+        self::assertResponseStatusCodeSame(409);
+        $this->post('/'.self::PREP.'/covers', ['image_plot' => 'Подтверждённый сюжет', 'key' => self::COVER_KEY, 'version' => 2]);
+        self::assertResponseStatusCodeSame(202);
+        self::assertSame(6, $mock->getRequestsCount());
+    }
+
     public function testInputAndCsrfAreCheckedBeforeExternalRequest(): void
     {
         $mock = new MockHttpClient();
