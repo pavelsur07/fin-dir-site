@@ -57,6 +57,8 @@
   }
   /* Общие элементы разделов: одна строка классов вместо повторения в каждом шаблоне. */
   .admin-link { @apply rounded-xs text-accent underline hover:text-accent-fill-hover focus-visible:shadow-focus; }
+  .admin-cover-canvas { cursor: grab; touch-action: none; }
+  .admin-cover-canvas:active { cursor: grabbing; }
   .admin-field { @apply rounded-md border border-border-strong bg-white px-3 py-1 type-t5 text-fg; }
   .admin-table { @apply w-full border-collapse border bg-white type-t6; }
   .admin-table :where(th) { @apply border-b border-border-subtle px-3 py-1 text-left align-middle font-semibold text-fg-secondary; }

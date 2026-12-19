@@ -10,6 +10,7 @@ use App\Publication\Entity\Post;
 use App\Publication\Exception\PostSlugAlreadyTaken;
 use App\Publication\Repository\PostRepository;
 use App\Publication\ValueObject\PostCover;
+use App\Publication\ValueObject\PostCoverCrop;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
@@ -36,7 +37,7 @@ final class PostCreator
         $now = $this->clock->now();
 
         // Как в PostEditor: файл до flush, при неудаче -- удалить.
-        $uploaded = null === $input->coverUpload ? null : $this->covers->store($input->coverUpload);
+        $uploaded = null === $input->coverUpload ? null : $this->covers->store($input->coverUpload, new PostCoverCrop($input->coverCrop));
 
         try {
             $post = new Post(

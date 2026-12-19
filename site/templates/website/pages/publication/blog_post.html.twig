@@ -4,7 +4,7 @@
 {% block description %}{{ post.seoDescription ?? parent() }}{% endblock %}
 {% block canonical %}{{ canonical_url }}{% endblock %}
 {% block og_type %}article{% endblock %}
-{% block og_image %}{{ post.cover ? vf_site_url ~ post.cover.url : parent() }}{% endblock %}
+{% block og_image %}{{ post.cover ? vf_site_url ~ post.cover.socialUrl : parent() }}{% endblock %}
 
 {% block json_ld %}
     {{ parent() }}
@@ -40,7 +40,7 @@
             <p class="type-t6 tabular-nums text-fg-muted"><time datetime="{{ post.publishedAt|date('Y-m-d') }}">{{ post.publishedAt|date('d.m.Y') }}</time>{% if post.wasUpdated %} · Обновлено <time datetime="{{ post.updatedAt|date('Y-m-d') }}">{{ post.updatedAt|date('d.m.Y') }}</time>{% endif %} · {{ post.readingMinutes }} мин чтения · Редакция Ваш Финдир</p>
             {# Без обложки шапка статьи без картинки: заглушка нужна только в списке, где карточки выровнены. #}
             {% if post.cover %}
-                <img class="aspect-video w-full rounded-lg object-cover" src="{{ post.cover.url }}" alt="{{ post.cover.alt }}" width="1200" height="675" fetchpriority="high" data-vf-post-cover>
+                <img class="aspect-video w-full rounded-lg object-cover" src="{{ post.cover.url }}"{% if post.cover.srcset %} srcset="{{ post.cover.srcset }}" sizes="(min-width: 848px) 800px, 100vw"{% endif %} alt="{{ post.cover.alt }}" width="1200" height="675" fetchpriority="high" data-vf-post-cover>
             {% endif %}
         </header>
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Publication\Controller\Admin;
 
 use App\Publication\DTO\PostInput;
+use App\Publication\Exception\PostCoverInvalid;
 use App\Publication\Exception\PostSlugAlreadyTaken;
 use App\Publication\Exception\PostSlugIsLocked;
 use App\Publication\Exception\PostWasModified;
@@ -44,6 +45,8 @@ final class PostEditController extends AbstractController
                 $this->addFlash('success', 'Изменения сохранены.');
 
                 return $this->redirectToRoute('admin_post_edit', ['id' => $id]);
+            } catch (PostCoverInvalid) {
+                $form->get('coverUpload')->addError(new FormError('Не удалось обработать фото. Проверьте файл и размер кадра (не менее 1200 × 675 px).'));
             } catch (PostSlugAlreadyTaken) {
                 $form->get('slug')->addError(new FormError('Этот адрес уже занят другой статьёй.'));
             } catch (PostSlugIsLocked) {

@@ -42,7 +42,7 @@
         {# Без JS список вкладок скрыт, разделы идут подряд с заголовками. tabs.js включает вкладки. #}
         <div class="mb-6 flex flex-wrap gap-2 border-b border-border-subtle" role="tablist" aria-label="Разделы статьи" data-admin-tabs hidden>
             {% for tab in tabs %}
-                {% set invalid = tab.fields|filter(field => not field.vars.valid)|length > 0 %}
+                {% set invalid = tab.fields|filter(field => not field.vars.valid)|length > 0 or (tab.id == 'cover' and not form.coverCrop.vars.valid) %}
                 <button class="border-b-2 border-transparent px-4 py-2 type-t6 font-semibold text-fg-secondary hover:text-fg focus-visible:shadow-focus aria-selected:border-navy-900 aria-selected:text-fg" type="button" role="tab" id="post-tab-{{ tab.id }}" aria-controls="post-panel-{{ tab.id }}" aria-selected="false" tabindex="-1"{% if invalid %} data-admin-tab-invalid{% endif %}>
                     {{ tab.label }}{% if invalid %} <span class="text-error">· ошибка</span>{% endif %}
                 </button>
@@ -57,7 +57,7 @@
                     {% if post and post.cover %}
                         <img class="mb-4 aspect-video w-full max-w-lead rounded-md border object-cover" src="{{ post.cover.url }}" alt="{{ post.cover.alt }}" width="1200" height="675" data-admin-post-cover>
                     {% else %}
-                        <p class="mb-4 type-t6 text-fg-secondary">Обложки нет — в списке «Газеты» показывается заглушка.</p>
+                        <p class="mb-4 type-t6 text-fg-secondary" data-admin-post-cover>Обложки нет — в списке «Газеты» показывается заглушка.</p>
                     {% endif %}
                 {% endif %}
 
@@ -84,6 +84,25 @@
                             <div class="admin-checkbox">
                                 {{ form_widget(field) }}
                                 {{ form_label(field) }}
+                            </div>
+                        {% elseif field.vars.name == 'coverUpload' %}
+                            <div class="rounded-md border border-dashed border-border-strong p-3" data-admin-cover-drop>
+                                {{ form_label(field) }}
+                                {{ form_widget(field, {attr: field.vars.attr|merge({class: 'admin-field w-full'})}) }}
+                                <p class="mt-1 type-t6 text-fg-secondary" data-admin-cover-drop-hint hidden>Можно перетащить фотографию сюда.</p>
+                            </div>
+                            {{ form_widget(form.coverCrop) }}
+                            {{ form_errors(form.coverCrop) }}
+                            <p class="mt-2 type-t6 text-fg-secondary" data-admin-cover-message role="status" hidden></p>
+                            <div class="mt-3 space-y-3" data-admin-cover-editor hidden>
+                                <canvas class="admin-cover-canvas aspect-video w-full rounded-md border" width="640" height="360" aria-label="Предпросмотр кадра 16:9" data-admin-cover-canvas></canvas>
+                                <p class="type-t6 text-fg-secondary">Перемещайте изображение в рамке или используйте ползунки.</p>
+                                <div class="grid gap-3 md:grid-cols-2">
+                                    <label class="type-t6 text-fg-secondary">По горизонтали <input class="block w-full type-t5" type="range" min="0" max="100" value="50" data-admin-cover-x></label>
+                                    <label class="type-t6 text-fg-secondary">По вертикали <input class="block w-full type-t5" type="range" min="0" max="100" value="50" data-admin-cover-y></label>
+                                    <label class="type-t6 text-fg-secondary">Масштаб <input class="block w-full type-t5" type="range" min="0" max="100" value="0" data-admin-cover-zoom></label>
+                                    <button class="admin-link min-h-control-touch justify-self-start type-t6" type="button" data-admin-cover-reset>Сбросить кадрирование</button>
+                                </div>
                             </div>
                         {% else %}
                             {{ form_label(field) }}

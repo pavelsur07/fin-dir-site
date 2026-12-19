@@ -6,6 +6,7 @@ namespace App\Tests\Publication\Controller;
 
 use App\Publication\Entity\Post;
 use App\Publication\Query\PostEditData\PostEditDataQuery;
+use App\Publication\ValueObject\PostCover;
 use App\Publication\ValueObject\PostStatus;
 use App\Tests\Publication\Builder\PostBuilder;
 use App\Tests\Publication\PostTableCleaner;
@@ -405,7 +406,7 @@ final class AdminPostTest extends WebTestCase
             $crawler->filter('[role="tablist"][data-admin-tabs] [role="tab"]')->each(static fn ($tab) => trim($tab->text())),
         );
         self::assertCount(4, $crawler->filter('form[data-admin-post-form] [role="tabpanel"]'));
-        self::assertSelectorExists('#post-panel-cover input[type="file"][name="post[coverUpload]"][accept="image/png"]');
+        self::assertSelectorExists('#post-panel-cover input[type="file"][name="post[coverUpload]"][accept="image/jpeg,image/png,image/webp"]');
         self::assertSelectorExists('#post-panel-seo input[name="post[metaTitle]"]');
         self::assertSelectorExists('form[data-admin-post-form][enctype="multipart/form-data"]');
         self::assertSelectorExists('script[src^="/assets/admin/tabs.js?v="]');
@@ -420,13 +421,29 @@ final class AdminPostTest extends WebTestCase
             'post[body]' => 'Текст',
             'post[coverAlt]' => 'График выручки',
         ]);
-        $this->fileField($form)->upload(TestPng::create(1200, 675));
-        $this->client->submit($form);
+        $path = TestPng::create(2400, 1800);
+        $original = $path.'-Обложка статьи.png';
+        self::assertTrue(rename($path, $original));
+        try {
+            $this->fileField($form)->upload($original);
+            $this->client->submit($form);
+        } finally {
+            if (is_file($original)) {
+                unlink($original);
+            }
+        }
 
         $cover = $this->findPost('s-oblozhkoy')->cover();
         self::assertNotNull($cover);
+        self::assertMatchesRegularExpression('/\A[a-f0-9]{32}\.webp\z/', $cover->file);
         self::assertSame('График выручки', $cover->alt);
-        self::assertSame([$cover->file], $this->storedCovers());
+        self::assertSame($this->expectedCoverFiles($cover->file), $this->storedCovers());
+        $variants = PostCover::variantFiles($cover->file);
+        foreach ([480 => [480, 270, IMAGETYPE_WEBP], 800 => [800, 450, IMAGETYPE_WEBP], 1200 => [1200, 675, IMAGETYPE_WEBP], 'social' => [1200, 630, IMAGETYPE_JPEG]] as $variant => $expected) {
+            $info = getimagesize($this->coverDir().'/'.$variants[$variant]);
+            self::assertNotFalse($info);
+            self::assertSame($expected, array_slice($info, 0, 3));
+        }
     }
 
     public function testCoverCanBeReplacedAndRemoved(): void
@@ -437,7 +454,8 @@ final class AdminPostTest extends WebTestCase
         $this->uploadCover($id, TestPng::create(1200, 675), 'Первая');
         self::assertResponseRedirects('/admin/posts/'.$id.'/edit');
         $first = $this->findPost('cover')->cover()?->file;
-        self::assertSame([$first], $this->storedCovers());
+        self::assertNotNull($first);
+        self::assertSame($this->expectedCoverFiles($first), $this->storedCovers());
 
         $crawler = $this->client->request('GET', '/admin/posts/'.$id.'/edit');
         self::assertSelectorExists('#post-panel-cover img[data-admin-post-cover][src="/uploads/posts/'.$first.'"][alt="Первая"]');
@@ -448,7 +466,7 @@ final class AdminPostTest extends WebTestCase
         self::assertNotNull($second);
         self::assertNotSame($first, $second->file);
         self::assertSame('Вторая', $second->alt);
-        self::assertSame([$second->file], $this->storedCovers());
+        self::assertSame($this->expectedCoverFiles($second->file), $this->storedCovers());
 
         // Alt меняется без нового файла.
         $this->client->request('GET', '/admin/posts/'.$id.'/edit');
@@ -467,9 +485,10 @@ final class AdminPostTest extends WebTestCase
      */
     public static function badCovers(): iterable
     {
-        yield 'пропорция OG 1200×630' => [static fn (): string => TestPng::create(1200, 630), 'высота файла 630 px'];
-        yield 'вдвое больше' => [static fn (): string => TestPng::create(2400, 1350), 'ширина файла 2400 px'];
-        yield 'не картинка' => [static fn (): string => TestPng::notAnImage(), 'Нужен файл PNG'];
+        yield 'пропорция OG 1200×630' => [static fn (): string => TestPng::create(1200, 630), 'Слишком маленькое изображение'];
+        yield 'слишком много пикселей' => [static fn (): string => TestPng::create(5000, 4000), '16 мегапикселей'];
+        yield 'слишком узкое после ориентации' => [static fn (): string => TestPng::create(800, 1400), 'Не удалось обработать фото'];
+        yield 'не картинка' => [static fn (): string => TestPng::notAnImage(), 'Нужен файл JPEG, PNG или WebP'];
     }
 
     /**
@@ -488,6 +507,19 @@ final class AdminPostTest extends WebTestCase
         self::assertSelectorExists('#post-tab-cover[data-admin-tab-invalid]');
         self::assertSelectorNotExists('#post-tab-main[data-admin-tab-invalid]');
         self::assertNull($this->findPost('bad-cover')->cover());
+        self::assertSame([], $this->storedCovers());
+    }
+
+    public function testMalformedCropIsRejected(): void
+    {
+        $id = $this->persist(PostBuilder::aPost()->withSlug('bad-crop')->build());
+        $this->logIn();
+        $crawler = $this->client->request('GET', '/admin/posts/'.$id.'/edit');
+        $form = $crawler->selectButton('Сохранить')->form(['post[coverAlt]' => 'Описание', 'post[coverCrop]' => '500,0,0']);
+        $this->fileField($form)->upload(TestPng::create(2400, 1800));
+        $this->client->submit($form);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorExists('#post-tab-cover[data-admin-tab-invalid]');
         self::assertSame([], $this->storedCovers());
     }
 
@@ -548,7 +580,7 @@ final class AdminPostTest extends WebTestCase
         self::assertResponseRedirects('/admin/posts/'.$id.'/edit');
         $cover = $this->findPost('upload-wins')->cover();
         self::assertNotNull($cover);
-        self::assertSame([$cover->file], $this->storedCovers());
+        self::assertSame($this->expectedCoverFiles($cover->file), $this->storedCovers());
     }
 
     private function uploadCover(int $id, string $path, string $alt): void
@@ -557,6 +589,15 @@ final class AdminPostTest extends WebTestCase
         $form = $crawler->selectButton('Сохранить')->form(['post[coverAlt]' => $alt]);
         $this->fileField($form)->upload($path);
         $this->client->submit($form);
+    }
+
+    /** @return list<string> */
+    private function expectedCoverFiles(string $file): array
+    {
+        $files = array_values(PostCover::variantFiles($file));
+        sort($files);
+
+        return $files;
     }
 
     private function coverDir(): string
