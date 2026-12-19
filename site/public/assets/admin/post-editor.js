@@ -259,7 +259,12 @@
     const prepare = button('[data-ai-prepare]');
     const refresh = button('[data-ai-refresh]');
     const generate = button('[data-ai-generate]');
+    const coverRefresh = button('[data-ai-cover-refresh]');
+    const coverStatus = find('[data-ai-cover-status]');
+    const coverError = find('[data-ai-cover-error]');
+    const coverView = find('[data-ai-cover-view]');
     const applyAll = button('[data-ai-apply-all]');
+    const allFeedback = find('[data-ai-all-feedback]');
     const result = find('[data-ai-result]');
     const stale = find('[data-ai-stale]');
     const status = find('[data-ai-status]');
@@ -285,6 +290,8 @@
     let displayed = null;
     let displayedAttempts = '';
     let busy = false;
+    let background = false;
+    let operationKind = '';
     let loaded = false;
     let matching = false;
     let bodyMatching = false;
@@ -292,6 +299,7 @@
     let timer;
     let interval = 2000;
     let coverRevision = 0;
+    let appliedTitle = null;
     let previousCover = null;
     let selectingCover = false;
     const coverInput = field('coverUpload');
@@ -317,19 +325,70 @@
     };
     const active = (state) => state === 'queued' || state === 'processing';
     const hasWork = () => current && (active(current.status) || current.generations.some(item => active(item.status)));
+    const activeCover = () => current?.generations.findLast(item => active(item.status));
+
+    const feedback = (element, message, invalid = false) => {
+        element.textContent = message;
+        element.toggleAttribute('data-error', invalid);
+        element.hidden = !message;
+    };
+    const clearApplied = (row) => {
+        if (row.dataset.aiField === 'title') appliedTitle = null;
+        row.querySelector('button').textContent = 'Применить';
+        feedback(row.querySelector('[data-ai-field-feedback]'), '');
+        feedback(allFeedback, '');
+    };
+    const syncCoverStatus = () => {
+        const latest = current?.generations.at(-1);
+        const working = activeCover();
+        const sending = busy && operationKind === 'generate';
+        generate.textContent = sending ? 'Отправляем запрос…' : working
+            ? (working.status === 'queued' ? 'Обложка в очереди…' : 'Генерация выполняется…')
+            : latest ? 'Создать ещё вариант' : 'Сгенерировать обложку';
+        coverRefresh.parentElement.hidden = !latest && !current?.pending_covers?.length && coverError.hidden;
+        coverRefresh.disabled = busy;
+        coverView.hidden = !latest;
+        if (sending) {
+            coverStatus.textContent = 'Отправляем утверждённый сюжет в сервис. Дождитесь подтверждения.';
+        } else if (busy && operationKind === 'cover-use') {
+            coverStatus.textContent = 'Загружаем выбранную обложку в форму статьи…';
+        } else if (working && !coverError.hidden) {
+            coverStatus.textContent = 'Последний известный статус: ' + labels[working.status] + '. Обновите статус обложки.';
+        } else if (working) {
+            coverStatus.textContent = working.status === 'queued'
+                ? 'Запрос принят. Обложка ожидает в очереди. Статус обновляется автоматически.'
+                : 'Сервис создаёт обложку. Статус обновляется автоматически.';
+        } else if (current?.pending_covers?.length) {
+            coverStatus.textContent = 'Отправка запроса ещё не подтверждена. Обновите статус или повторите сохранённую команду.';
+        } else if (!coverError.hidden) {
+            coverStatus.textContent = 'Не удалось завершить действие с обложкой. Проверьте сообщение ниже.';
+        } else if (latest) {
+            coverStatus.textContent = latest.status === 'ready'
+                ? 'Обложка готова. Выберите вариант ниже, затем сохраните статью.'
+                : `Последняя генерация · ${failureLabel(latest)}`;
+        } else if (current && !matching) {
+            coverStatus.textContent = 'Текст или версия статьи изменились. Подготовьте статью заново для генерации.';
+        } else {
+            coverStatus.textContent = 'Обложка ещё не заказана. Запуск возможен после проверки сюжета.';
+        }
+    };
 
     const updateButtons = () => {
         prepare.disabled = busy || hasWork();
+        prepare.textContent = busy && operationKind === 'prepare' ? 'Отправляем текст…'
+            : current && active(current.status) ? 'Подготовка выполняется…' : 'Подготовить статью с ИИ';
         refresh.disabled = busy;
         select.disabled = busy;
-        const applicable = matching && current?.status === 'ready' && !busy;
+        const applicable = matching && current?.status === 'ready' && (!busy || background);
         applyAll.disabled = !applicable;
         fields.forEach(row => row.querySelector('button').disabled = !applicable);
-        generate.disabled = !applicable || hasWork();
+        generate.disabled = !applicable || busy || hasWork();
         attempts.querySelectorAll('button').forEach(control => control.disabled = !bodyMatching || busy);
         find('[data-ai-pending]').querySelectorAll('button').forEach(control => control.disabled = busy);
-        find('[data-ai-context-changed]').hidden = !current || (current.snapshot_title === field('title').value && current.snapshot_rubric === rubric());
+        const title = field('title').value;
+        find('[data-ai-context-changed]').hidden = !current || ((current.snapshot_title === title || appliedTitle === title) && current.snapshot_rubric === rubric());
         stale.hidden = !current || matching;
+        syncCoverStatus();
     };
 
     const rubric = () => field('rubric').selectedOptions[0]?.value ? field('rubric').selectedOptions[0].textContent : '';
@@ -350,14 +409,20 @@
     };
 
     const request = async (url, data) => {
-        const response = await fetch(url, {
-            method: data ? 'POST' : 'GET',
-            body: data ? new URLSearchParams({...data, _token: panel.dataset.token}) : undefined,
-            credentials: 'same-origin',
-            headers: {Accept: 'application/json'},
-            redirect: 'error',
-        });
-        const payload = await response.json();
+        let response;
+        let payload;
+        try {
+            response = await fetch(url, {
+                method: data ? 'POST' : 'GET',
+                body: data ? new URLSearchParams({...data, _token: panel.dataset.token}) : undefined,
+                credentials: 'same-origin',
+                headers: {Accept: 'application/json'},
+                redirect: 'error',
+            });
+            payload = await response.json();
+        } catch {
+            throw new Error('Не удалось получить ответ от сервера сайта.');
+        }
         if (!response.ok) {
             const failure = new Error(payload.message || 'Не удалось получить результат.');
             failure.reason = payload.error;
@@ -455,8 +520,9 @@
         if (signature === displayedAttempts) return;
         displayedAttempts = signature;
         attempts.replaceChildren();
-        items.forEach((item, index) => {
+        [...items.entries()].reverse().forEach(([index, item]) => {
             const card = find('[data-ai-attempt-template]').content.cloneNode(true);
+            card.querySelector('section').dataset.aiAttemptId = item.generation_id;
             card.querySelector('[data-ai-attempt-status]').textContent = `Обложка ${index + 1} · ${failureLabel(item)}`;
             card.querySelector('[data-ai-attempt-plot]').textContent = item.image_plot;
             if (item.status === 'ready') {
@@ -494,13 +560,14 @@
                     field('coverAlt').dispatchEvent(new Event('input', {bubbles: true}));
                     document.getElementById('post-tab-cover').click();
                     field('coverAlt').focus();
-                }));
+                }, false, 'cover-use'));
             }
             attempts.append(card);
         });
     };
 
     const display = async (item) => {
+        if (current?.preparation_id !== item.preparation_id) feedback(coverError, '');
         current = item;
         reconcile(item);
         history.set(item.operation_id, {...history.get(item.operation_id), ...item});
@@ -510,7 +577,10 @@
         result.hidden = item.status !== 'ready';
         if (item.status === 'ready' && displayed !== item.preparation_id) {
             displayed = item.preparation_id;
-            fields.forEach(row => row.querySelector('[data-ai-value]').value = item.result[row.dataset.key]);
+            fields.forEach(row => {
+                row.querySelector('[data-ai-value]').value = item.result[row.dataset.key];
+                clearApplied(row);
+            });
             plot.value = item.result.image_plot;
         }
         syncCurrentFields();
@@ -554,10 +624,14 @@
             interval = Math.min(interval * 2, 15000);
         }
     };
-    const run = async (operation, polling = false) => {
+    const run = async (operation, polling = false, kind = '') => {
         if (busy) return;
         clearTimeout(timer);
         busy = true;
+        background = polling;
+        operationKind = kind;
+        const coverOperation = kind.startsWith('cover') || kind === 'generate' || (polling && !!activeCover());
+        if (coverOperation || kind === 'refresh') feedback(coverError, '');
         updateButtons();
         setError('');
         let success = false;
@@ -565,9 +639,15 @@
             await operation();
             success = true;
         } catch (failure) {
-            setError(failure instanceof Error ? failure.message : 'Нет связи с сервисом.');
+            const message = failure instanceof Error ? failure.message : 'Нет связи с сервисом.';
+            setError(message);
+            if (coverOperation || kind === 'refresh') {
+                feedback(coverError, `${message} Обновите статус обложки, чтобы проверить результат.`, true);
+            }
         } finally {
             busy = false;
+            background = false;
+            operationKind = '';
             updateButtons();
             if (success) {
                 if (!polling) interval = 2000;
@@ -576,24 +656,37 @@
         }
     };
 
-    const apply = async (rows) => {
-        if (!(await checkBody()) || busy) return;
+    const apply = async (rows, all = false) => {
+        const preparation = current;
+        const message = all ? allFeedback : rows[0].querySelector('[data-ai-field-feedback]');
+        const text = body.value;
+        const digest = await hash(text);
+        if (!preparation || digest !== preparation.body_hash || body.value !== text
+            || current?.preparation_id !== preparation.preparation_id || current.status !== 'ready'
+            || Number(field('version').value) !== preparation.article_version || (busy && !background)) {
+            feedback(message, 'Не удалось применить предложение. Проверьте актуальность подготовки и попробуйте ещё раз.', true);
+            return;
+        }
         for (const row of rows) {
             const target = field(row.dataset.aiField);
             const value = row.querySelector('[data-ai-value]').value.trim();
             if (!target || target.disabled || !value || (row.dataset.aiField === 'slug' && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value))) {
-                setError('Проверьте значения предложений. Адрес должен содержать латиницу, цифры и дефисы.');
+                feedback(message, 'Проверьте значения предложений. Адрес должен содержать латиницу, цифры и дефисы.', true);
                 return;
             }
         }
         rows.forEach(row => {
             const target = field(row.dataset.aiField);
             target.value = row.querySelector('[data-ai-value]').value.trim();
+            if (row.dataset.aiField === 'title') appliedTitle = target.value;
             target.dispatchEvent(new Event('input', {bubbles: true}));
             target.dispatchEvent(new Event('change', {bubbles: true}));
+            row.querySelector('button').textContent = 'Применено';
+            const targetTab = ['metaTitle', 'metaDescription'].includes(row.dataset.aiField) ? 'SEO' : 'Основное';
+            feedback(row.querySelector('[data-ai-field-feedback]'), `Значение перенесено во вкладку «${targetTab}». Нажмите «Сохранить».`);
         });
         syncCurrentFields();
-        setError('');
+        if (all) feedback(allFeedback, 'Все предложения перенесены в форму. Нажмите «Сохранить».');
     };
 
     cancelCover.querySelector('button').addEventListener('click', () => {
@@ -613,7 +706,7 @@
         if (!text.trim() || [...text].length > 100000) throw new Error('Введите текст статьи до 100 000 символов.');
         if (current?.status === 'outcome_unknown' && !confirm('Исход предыдущего запроса неизвестен. Новый запуск может привести к повторной оплате. Продолжить?')) return;
         await display(await submit(base, snapshot()));
-    }));
+    }, false, 'prepare'));
     generate.addEventListener('click', () => run(async () => {
         const text = normalize(body.value);
         const description = plot.value.trim();
@@ -623,13 +716,21 @@
         const attempt = await submit(`${taskUrl(current.preparation_id)}/covers`, {...snapshot(), image_plot: description});
         const list = current.generations.filter(item => item.generation_id !== attempt.generation_id);
         await display({...current, generations: [...list, attempt]});
-    }));
-    refresh.addEventListener('click', () => run(loadHistory));
+    }, false, 'generate'));
+    refresh.addEventListener('click', () => run(loadHistory, false, 'refresh'));
+    coverRefresh.addEventListener('click', () => run(loadHistory, false, 'cover-refresh'));
     select.addEventListener('change', () => run(async () => display(await request(taskUrl(select.value)))));
-    fields.forEach(row => row.querySelector('button').addEventListener('click', () => apply([row])));
-    applyAll.addEventListener('click', () => apply(fields));
+    fields.forEach(row => {
+        row.querySelector('button').addEventListener('click', () => apply([row]));
+        row.querySelector('[data-ai-value]').addEventListener('input', () => clearApplied(row));
+    });
+    applyAll.addEventListener('click', () => apply(fields, true));
     body.addEventListener('input', checkBody);
-    fields.forEach(row => field(row.dataset.aiField).addEventListener('input', () => { syncCurrentFields(); updateButtons(); }));
+    fields.forEach(row => field(row.dataset.aiField).addEventListener('input', () => {
+        if (field(row.dataset.aiField).value !== row.querySelector('[data-ai-value]').value.trim()) clearApplied(row);
+        syncCurrentFields();
+        updateButtons();
+    }));
     field('rubric').addEventListener('change', updateButtons);
     // Keyboard selection of the existing tab also starts history loading.
     new MutationObserver(() => {

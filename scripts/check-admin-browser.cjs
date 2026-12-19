@@ -139,6 +139,10 @@ async function checkPostAssistant(page, viewport, scale = 1) {
     const text = 'Актуальный текст статьи для подготовки';
     let preparation = null;
     const commands = [];
+    let releasePoll;
+    let markPolling;
+    const polling = new Promise(resolve => { markPolling = resolve; });
+    const resumePoll = new Promise(resolve => { releasePoll = resolve; });
     const images = await page.evaluate(() => ['red', 'blue'].map(color => {
         const canvas = document.createElement('canvas');
         canvas.width = 1200;
@@ -175,6 +179,7 @@ async function checkPostAssistant(page, viewport, scale = 1) {
                     await route.abort();
                     return;
                 }
+                if (viewport.width === 1440 && preparation.generations.length === 2) attempt.status = 'queued';
                 await route.fulfill({status: 202, json: attempt});
             }
         } else if (url.pathname.endsWith('/image')) {
@@ -183,6 +188,13 @@ async function checkPostAssistant(page, viewport, scale = 1) {
         } else if (url.pathname.endsWith('/ai')) {
             await route.fulfill({json: {items: preparation ? [preparation] : []}});
         } else {
+            const second = preparation.generations[1];
+            if (second?.status === 'queued') second.status = 'processing';
+            else if (second?.status === 'processing') {
+                markPolling();
+                await resumePoll;
+                second.status = 'ready';
+            }
             await route.fulfill({json: preparation});
         }
     });
@@ -201,6 +213,14 @@ async function checkPostAssistant(page, viewport, scale = 1) {
     await seo.locator('button').click();
     assert.equal(await page.locator('input[name="post[metaTitle]"]').inputValue(), 'Принятый SEO Title');
     assert.equal(await title.inputValue(), oldTitle);
+    await seo.locator('[data-ai-field-feedback]').getByText('Значение перенесено во вкладку «SEO». Нажмите «Сохранить».').waitFor();
+    assert.equal(await seo.locator('button').textContent(), 'Применено');
+    const titleRow = page.locator('[data-ai-field="title"]');
+    await titleRow.locator('[data-ai-value]').fill('Принятый заголовок');
+    await titleRow.locator('button').click();
+    await titleRow.locator('[data-ai-field-feedback]').getByText('Значение перенесено во вкладку «Основное». Нажмите «Сохранить».').waitFor();
+    assert.equal(await title.inputValue(), 'Принятый заголовок');
+    assert.equal(await page.locator('[data-ai-context-changed]').isVisible(), false);
     await page.locator('#post-tab-body').click();
     await body.fill('Изменённый текст');
     await page.locator('#post-tab-ai').click();
@@ -213,21 +233,37 @@ async function checkPostAssistant(page, viewport, scale = 1) {
     if (viewport.width === 1440) {
         const generate = page.locator('[data-ai-generate] button');
         await generate.click();
-        await page.locator('[data-ai-error]').waitFor({state: 'visible'});
-        await page.locator('[data-ai-refresh] button').click();
-        await page.locator('[data-ai-use-cover] button').first().waitFor({state: 'visible'});
+        await page.locator('[data-ai-cover-error]').waitFor({state: 'visible'});
+        await page.locator('[data-ai-cover-refresh] button').click();
+        await page.locator('[data-ai-attempt-id="1"] [data-ai-use-cover] button').waitFor({state: 'visible'});
         await generate.click();
-        await page.locator('[data-ai-use-cover] button').nth(1).waitFor({state: 'visible'});
+        await page.locator('[data-ai-cover-status]').getByText('Запрос принят. Обложка ожидает в очереди. Статус обновляется автоматически.').waitFor();
+        await page.locator('[data-ai-cover-status]').getByText('Сервис создаёт обложку. Статус обновляется автоматически.').waitFor();
+        let pollingTimeout;
+        try {
+            await Promise.race([polling, new Promise((_, reject) => {
+                pollingTimeout = setTimeout(() => reject(new Error('AI background polling did not resume')), 15000);
+            })]);
+            await titleRow.locator('[data-ai-value]').fill('Заголовок во время генерации');
+            await titleRow.locator('button').click();
+            await titleRow.locator('[data-ai-field-feedback]').getByText('Значение перенесено во вкладку «Основное». Нажмите «Сохранить».').waitFor();
+            assert.equal(await title.inputValue(), 'Заголовок во время генерации');
+        } finally {
+            clearTimeout(pollingTimeout);
+            releasePoll();
+        }
+        await page.locator('[data-ai-attempt-id="2"] [data-ai-use-cover] button').waitFor({state: 'visible'});
+        await page.locator('[data-ai-cover-status]').getByText('Обложка готова. Выберите вариант ниже, затем сохраните статью.').waitFor();
         assert.equal(commands.length, 3);
         assert.notEqual(commands[1].data.get('key'), commands[2].data.get('key'));
-        await page.locator('[data-ai-use-cover] button').first().click();
+        await page.locator('[data-ai-attempt-id="1"] [data-ai-use-cover] button').click();
         await page.locator('[data-admin-cover-editor]').waitFor({state: 'visible'});
         assert.equal(await page.locator('#post-panel-cover').isVisible(), true);
         assert.equal(await page.locator('input[name="post[coverAlt]"]').inputValue(), '');
         const color = await page.locator('[data-admin-cover-canvas]').evaluate(canvas => Array.from(canvas.getContext('2d').getImageData(10, 10, 1, 1).data));
         assert.deepEqual(color, [255, 0, 0, 255]);
         await page.locator('#post-tab-ai').click();
-        await page.locator('[data-ai-use-cover] button').nth(1).click();
+        await page.locator('[data-ai-attempt-id="2"] [data-ai-use-cover] button').click();
         await page.waitForFunction(() => {
             const canvas = document.querySelector('[data-admin-cover-canvas]');
             return canvas.getContext('2d').getImageData(10, 10, 1, 1).data[2] === 255;
@@ -240,7 +276,7 @@ async function checkPostAssistant(page, viewport, scale = 1) {
         await page.locator('#post-tab-body').click();
         await page.locator('textarea[name="post[body]"]').fill(text);
         await page.locator('#post-tab-ai').click();
-        await page.locator('[data-ai-use-cover] button').nth(1).waitFor({state: 'visible'});
+        await page.locator('[data-ai-attempt-id="2"] [data-ai-use-cover] button').waitFor({state: 'visible'});
         assert.equal(commands.length, 3);
     }
     await page.locator('#post-tab-seo').click();
