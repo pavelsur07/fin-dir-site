@@ -5,9 +5,7 @@
 {% block lead_modal %}{% include 'website/sections/_lead_modal.html.twig' with {facts: vf_trust_facts.overview} only %}{% endblock %}
 
 {% block active_navigation %}services{% endblock %}
-
-{# Секция с заглушкой скрыта, пока нет реального содержания: включить -- поставить true. #}
-{% set show_founder = false %}
+{% block main_class %}bg-surface{% endblock %}
 
 {# Вопросы FAQ: те же тексты уходят в разметку FAQPage. Без цен и жёстких сроков. #}
 {% set vf_service_faq = [
@@ -49,213 +47,165 @@
 {% endblock %}
 
 {% block body %}
-    {# Справа в hero: условный пример интерфейса. #}
+    {% set modal = {'data-vf-lead-modal-open': ''} %}
+    {% set booking = {href: '#lead-form', attrs: modal, variant: 'primary', size: 'xl', arrow: true} %}
+    {% set calendar %}
+        <img class="w-full rounded-sm" src="/assets/screens/payment-calendar-v1-720.webp"
+             srcset="/assets/screens/payment-calendar-v1-720.webp 720w, /assets/screens/payment-calendar-v1-1440.webp 1440w"
+             sizes="(min-width: 1024px) 44vw, 89vw" width="1440" height="900" alt="Платёжный календарь: даты, получатели и суммы платежей">
+    {% endset %}
     {% set hero_aside %}
-        <figure class="flex flex-col gap-4 rounded-lg bg-surface p-6 shadow-lg md:p-8">
-            <figcaption class="flex items-center justify-between gap-3">
-                <span class="type-t5 font-semibold text-fg">Платёжный календарь по неделям</span>
-                <span class="rounded-xs bg-surface-muted px-2 py-1 type-t7 font-medium text-fg-secondary">Пример</span>
-            </figcaption>
-            <div class="overflow-x-auto">
-                <table class="w-full border-collapse type-t6">
-                    <thead>
-                        <tr>
-                            <th class="border-b border-border px-2 py-2 text-left font-semibold text-fg-secondary" scope="col"></th>
-                            <th class="border-b border-border px-2 py-2 text-right font-semibold text-fg-secondary" scope="col">Неделя 1</th>
-                            <th class="border-b border-border px-2 py-2 text-right font-semibold text-fg-secondary" scope="col">Неделя 2</th>
-                            <th class="border-b border-border px-2 py-2 text-right font-semibold text-fg-secondary" scope="col">Неделя 3</th>
-                            <th class="border-b border-border px-2 py-2 text-right font-semibold text-fg-secondary" scope="col">Неделя 4</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <th class="border-b border-border-subtle px-2 py-2 text-left font-medium text-fg" scope="row">Поступления</th>
-                            <td class="border-b border-border-subtle px-2 py-2 text-right text-fg-secondary">1 200 000</td>
-                            <td class="border-b border-border-subtle px-2 py-2 text-right text-fg-secondary">900 000</td>
-                            <td class="border-b border-border-subtle px-2 py-2 text-right text-fg-secondary">400 000</td>
-                            <td class="border-b border-border-subtle px-2 py-2 text-right text-fg-secondary">1 100 000</td>
-                        </tr>
-                        <tr>
-                            <th class="border-b border-border-subtle px-2 py-2 text-left font-medium text-fg" scope="row">Платежи</th>
-                            <td class="border-b border-border-subtle px-2 py-2 text-right text-fg-secondary">800 000</td>
-                            <td class="border-b border-border-subtle px-2 py-2 text-right text-fg-secondary">1 000 000</td>
-                            <td class="border-b border-border-subtle px-2 py-2 text-right text-fg-secondary">1 300 000</td>
-                            <td class="border-b border-border-subtle px-2 py-2 text-right text-fg-secondary">700 000</td>
-                        </tr>
-                        <tr>
-                            <th class="px-2 py-2 text-left font-semibold text-fg" scope="row">Остаток</th>
-                            <td class="px-2 py-2 text-right font-semibold text-fg">1 400 000</td>
-                            <td class="px-2 py-2 text-right font-semibold text-fg">1 300 000</td>
-                            <td class="px-2 py-2 text-right font-semibold text-error">400 000</td>
-                            <td class="px-2 py-2 text-right font-semibold text-fg">800 000</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            <p class="rounded-md border border-warning-border bg-warning-bg p-3 type-t6 text-warning">На неделе 3 остаток близок к нулю — разрыв виден заранее.</p>
-            <p class="type-t7 text-fg-muted">Пример интерфейса, цифры условные.</p>
+        <div class="absolute -top-1/10 -bottom-1/10 left-1/12 w-2/5 -skew-x-12 bg-navy-900/5" aria-hidden="true"></div>
+        <div class="absolute -top-1/10 -bottom-1/10 left-11/20 w-3/5 -skew-x-12 bg-navy-900/10" aria-hidden="true"></div>
+        {% set person = vf_team.people[1] %}
+        {% include 'website/components/_portrait.html.twig' with {
+            src: person.photo, webp_base: person.photo_webp, alt: person.name ~ ', ' ~ person.role,
+            class: 'absolute bottom-0 left-3/5 h-24/25 w-auto max-w-none -translate-x-1/2 lg:left-14/25',
+            sizes: '(min-width: 768px) 440px, 280px', loading: 'eager',
+        } only %}
+        <figure class="absolute bottom-4 left-3 flex w-3/5 flex-col gap-2 rounded-lg bg-surface p-3 shadow-pop md:bottom-10 md:left-6 md:w-1/2 md:max-w-hero-title xl:w-7/15">
+            {{ calendar }}
+            <figcaption class="type-t7 font-semibold md:type-t6 md:font-semibold">Платёжный календарь: что и когда платить</figcaption>
         </figure>
     {% endset %}
     {% include 'website/sections/_service_hero.html.twig' with {
-        crumbs: [{label: 'Главная', url: '/'}, {label: 'Услуги', url: '/services'}, {label: 'Финансовый директор на аутсорсинге'}],
-        badge: 'Финансовый директор на аутсорсе',
-        title: 'Видите реальную прибыль и знаете, как расти к дивидендам',
-        lead: 'Берём на себя управленческий учёт, платёжный календарь и финансовые решения. Вы получаете понятные цифры и план, а не набор таблиц.',
-        buttons: [
-            {label: 'Бесплатная консультация', href: '#lead-form', attrs: {'data-vf-lead-modal-open': ''}},
-            {label: 'Как мы работаем', href: '#service-process', variant: 'secondary'},
+        crumbs: [{label: 'Главная', url: '/'}, {label: 'Услуги', url: path('app_services_index')}, {label: 'Финансовый директор на аутсорсинге'}],
+        title: 'Финансовый директор',
+        accent: 'на аутсорсинге',
+        points: [
+            {title: 'Управленческий учёт', text: ': прибыль по направлениям и движение денег каждую неделю'},
+            {title: 'Кассовые разрывы', text: ' видны за недели в платёжном календаре'},
+            {title: 'Точки роста', text: ' и план действий в аналитической записке'},
         ],
-        trust: vf_company_facts.facts,
+        buttons: [booking|merge({label: 'Записаться на бесплатный разбор'})],
+        trust: vf_trust_facts.overview,
         aside_html: hero_aside,
     } only %}
-    {% include 'website/sections/_service_cards.html.twig' with {
-        id: 'service-problems',
-        title: 'С чем к нам приходят',
-        columns: 4,
-        cards: [
-            {icon: 'chart-no-axes-column', title: 'Не видно реальной прибыли', text: 'Выручка есть, а сколько остаётся после всех расходов, непонятно.'},
-            {icon: 'wallet', title: 'Кассовые разрывы', text: 'Деньги заканчиваются в день оплаты, а о нехватке узнаёте в последний момент.'},
-            {icon: 'trending-up', title: 'Нет цели по дивидендам', text: 'Хочется выводить больше, но не ясно, за счёт чего расти к нужной сумме.'},
-            {icon: 'file-check', title: 'Учёт в разных таблицах', text: 'Цифры в разных файлах расходятся, и им сложно доверять.'},
-        ],
-    } only %}
-    {% include 'website/sections/_service_about.html.twig' with {
-        id: 'service-about',
-        title: 'Что такое финансовый директор на аутсорсе',
-        paragraphs: [
-            'Это специалист, который ведёт финансы вашей компании дистанционно: выстраивает управленческий учёт, следит за деньгами и помогает принимать решения на цифрах.',
-            'Вы не нанимаете человека в штат, а получаете услугу и результат. Работаем с бизнесом от 2 млн ₽ оборота в месяц.',
-        ],
-        list_title: 'Что получает собственник',
-        list: [
-            'Регулярная управленческая отчётность',
-            'Контроль прибыли и денежных потоков',
-            'Платёжный календарь и прогноз кассовых разрывов',
-            'Анализ рентабельности направлений, товаров и проектов',
-            'Финансовое планирование и бюджеты',
-            'Рекомендации по снижению затрат',
-            'Поддержка решений цифрами',
-        ],
-        tone: 'muted',
-    } only %}
+
     {% include 'website/sections/_service_compare.html.twig' with {
-        id: 'service-compare',
-        title: 'Штатный финансист или финдиректор на аутсорсе',
-        left: {
-            title: 'Штатный специалист',
-            items: [
-                'Высокие затраты на содержание: зарплата, налоги, социальные выплаты, бонусы, обучение',
-                'Ограниченный опыт, так как специализируется на узком сегменте',
-                'Может сосредоточиться на рутине и не предлагать новых решений',
-                'Зависимость от одного человека: при увольнении риск потери ключевых знаний',
-            ],
-        },
-        right: {
-            title: 'Финдир на аутсорсе',
-            accent: true,
-            items: [
-                'Экономическая эффективность: оплата только за конкретные услуги',
-                'Свежий взгляд, новые идеи и решения',
-                'Фокус на стратегии, а не на операционной рутине',
-                'Постоянный обмен знаниями между финансовыми директорами',
-                'Гибкое масштабирование: специалиста можно привлекать по мере необходимости, без долгосрочных обязательств и долгого найма',
-            ],
-        },
-        tone: 'surface',
+        id: 'service-compare', title: 'Сколько стоит финансовый директор',
+        subtitle: 'Стоимость зависит от оборота, количества юрлиц и сложности отрасли. Сравните с затратами на штатного специалиста.',
+        left: {title: 'Штатный финансовый директор', price: vf_cfo_pricing.staff},
+        right: {title: 'Финдиректор на аутсорсе', price: vf_cfo_pricing.outsource, accent: true},
+        scale_max: vf_cfo_pricing.scale_max, example: vf_cfo_pricing.example,
     } only %}
-    {% include 'website/sections/_service_cards.html.twig' with {
-        id: 'service-duties',
-        title: 'Что делает финансовый директор Ваш Финдир',
-        columns: 3,
-        tone: 'muted',
-        cards: [
-            {icon: 'file-check', title: 'Выстраивает управленческий учёт', text: 'Настраивает структуру учёта, чтобы цифры можно было сравнивать месяц к месяцу.'},
-            {icon: 'calendar-check', title: 'Ведёт платёжный календарь', text: 'Показывает платежи и поступления по неделям, кассовые разрывы видны заранее.'},
-            {icon: 'chart-no-axes-column', title: 'Считает прибыль', text: 'Раскладывает ОПиУ по направлениям, товарам и проектам.'},
-            {icon: 'list-todo', title: 'Планирует и контролирует', text: 'Ставит план на месяц и год, сверяет его с фактом и поправляет, пока не поздно.'},
-            {icon: 'calculator', title: 'Просчитывает решения', text: 'Найм, закупка, кредит: заранее видно, что будет с прибылью и деньгами.'},
-            {icon: 'trending-up', title: 'Помогает расти к цели', text: 'Связывает цель собственника по дивидендам с цифрами бизнеса.'},
-            {icon: 'wallet', title: 'Выстраивает правила дивидендов', text: 'Помогает выплачивать прибыль собственнику без ущерба для бизнеса.'},
+
+    {% include 'website/sections/_service_duties.html.twig' with {
+        title: 'Чем занимается финансовый директор', person: vf_team.people[2],
+        groups: [
+            {title: 'Прибыль и расходы', items: [
+                {title: 'Управленческий учёт', text: 'ДДС, ОПиУ и баланс по направлениям бизнеса. Цифры сходятся с бухгалтерией.'},
+                {title: 'Unit-экономика для селлеров', text: 'Маржа до CM3 по товарам: реклама, логистика, хранение, возвраты, замороженные остатки.'},
+            ]},
+            {title: 'Деньги', items: [
+                {title: 'Платёжный календарь', text: 'Видно, что и когда платить, и где возникнет кассовый разрыв, за несколько недель до платежа.'},
+                {title: 'Проверка решений', text: 'Запуск товара, склад, найм, кредит: считаем, как решение отразится на прибыли и деньгах.'},
+            ]},
+            {title: 'Планы и отчёты', items: [
+                {title: 'Планирование и бюджет', text: 'План продаж, расходов и денег на год с разбивкой по месяцам. Сверяем план с фактом.'},
+                {title: 'Точки роста каждую неделю', text: 'Что изменилось в прибыли, почему и что делать дальше — в аналитической записке.'},
+            ]},
+        ],
+        button: booking|merge({label: 'Записаться на разбор'}), note: 'Работаем с бизнесом от 2 млн ₽ оборота в месяц',
+    } only %}
+
+    {% include 'website/sections/_service_access.html.twig' with {
+        title: 'Сменится финдир — учёт останется у вас', screen: '/assets/screens/service-login-v1.webp',
+        items: [
+            {title: 'Учёт в вашем онлайн-кабинете', text: 'Данные, отчёты и история операций под вашим доступом. Сменится финдир — цифры останутся у вас.'},
+            {title: 'Записка с выводами каждую неделю', text: 'Не только таблицы: что изменилось, почему и что делать. Например, записка по Ozon — 14 графиков и план действий в конце.'},
+            {title: 'Знаем учёт изнутри', text: 'С 2015 года в финансах бизнеса: начинали с бухгалтерии. Управленческие цифры сходятся с бухгалтерскими, налоговые риски видны сразу.'},
+            {title: 'Быстрее всего для селлеров', text: 'Подключаем Ozon и Wildberries, считаем маржу до CM3 по каждому товару и находим, где реклама и остатки съедают прибыль.'},
         ],
     } only %}
-    <div class="dark">
-        {% include 'website/sections/_process.html.twig' with {
-            id: 'service-process',
-            title: 'Как мы работаем',
-            steps: [
-                {number: '01', title: 'Загрузка данных и структура учёта', text: 'Загружаем данные из банков и учётной системы, выстраиваем структуру управленческого учёта. Менять учётную систему не нужно.'},
-                {number: '02', title: 'Платёжный календарь', text: 'Строим календарь по неделям: платежи и поступления, прогноз остатков, кассовые разрывы.'},
-                {number: '03', title: 'ОПиУ и ABC-анализ', text: 'Считаем прибыль по направлениям, товарам и проектам и показываем, что приносит деньги, а что съедает.'},
-                {number: '04', title: 'Регулярный ритм', text: 'Еженедельная встреча и отчётная по итогам месяца, обычно 5–7 числа следующего месяца.'},
-            ],
-        } only %}
-    </div>
-    {% include 'website/sections/_service_cards.html.twig' with {
-        id: 'service-reports',
-        title: 'Три отчёта, которые показывают реальное состояние бизнеса',
-        columns: 3,
-        cards: [
-            {icon: 'wallet', label: 'ДДС', title: 'Отчёт о движении денег', text: 'Откуда пришли деньги и на что они потрачены.'},
-            {icon: 'chart-no-axes-column', label: 'ОПиУ', title: 'Отчёт о прибылях и убытках', text: 'Сколько бизнес зарабатывает на самом деле, по направлениям и проектам.'},
-            {icon: 'file-check', label: 'Баланс', title: 'Управленческий баланс', text: 'Показывает устойчивость бизнеса.'},
+
+    {% include 'website/sections/_process.html.twig' with {
+        id: 'service-process', title: 'Как внедряем управленческий учёт', dark_panel: true,
+        subtitle: 'Учёт строим на ваших данных: банковских выписках и выгрузках из учётной системы. Сроки — в рабочих днях.',
+        steps: [
+            {number: '1', duration: '1 день', title: 'Диагностика', text: 'Онлайн-встреча: разбираем отчётность, задачи собственника и источники данных.'},
+            {number: '2', duration: '2–3 дня', title: 'Подключение данных', text: 'Банки, касса, 1С, МойСклад, маркетплейсы. Менять учётную систему не нужно.'},
+            {number: '3', duration: '3 дня', title: 'Структура учёта', text: 'Согласуем статьи ДДС, ОПиУ и баланса, настраиваем автоправила.'},
+            {number: '4', duration: 'через 7 дней', title: 'Регулярные отчёты', text: 'Первый ДДС и платёжный календарь, дальше — отчёты по графику и записка с выводами.'},
         ],
     } only %}
-    {% include 'website/sections/_service_saas.html.twig' with {
-        id: 'service-saas',
-        title: 'Цифры в сервисе, а не в таблицах',
-        paragraphs: [
-            'Отчёты строятся в нашем сервисе, поэтому актуальные цифры доступны вам между встречами — с телефона или компьютера.',
-            'Например, ОПиУ по направлениям с ABC-анализом сразу показывает, какие направления кормят бизнес, а какие съедают деньги.',
+
+    {% include 'website/sections/_integrations.html.twig' with {
+        id: 'service-systems', title: 'Данные из ваших систем попадают в учёт сами',
+        text: 'Банки, 1С, маркетплейсы и CRM подключаем один раз, дальше выписки и продажи подтягиваются без ручной выгрузки.',
+        features: [
+            {icon: 'file-text', title: 'Отчёты и планы', text: 'ДДС, ОПиУ, баланс, платёжный календарь и план-факт по месяцам.'},
+            {icon: 'cloud', title: 'Облачный доступ', text: 'Все цифры в онлайн-сервисе «Ваш Финдир»: открываете с компьютера и телефона.'},
         ],
-        example: {
-            title: 'ОПиУ по направлениям с ABC',
-            columns: ['Направление', 'Выручка', 'Прибыль', 'Маржа', 'ABC'],
-            rows: [
-                {name: 'Направление 1', cells: ['4 200 000', '1 050 000'], margin: '25 %', bar: 'w-full bg-success', abc: 'A', class: 'bg-success-bg text-success'},
-                {name: 'Направление 2', cells: ['2 800 000', '420 000'], margin: '15 %', bar: 'w-3/5 bg-success', abc: 'B', class: 'bg-warning-bg text-warning'},
-                {name: 'Направление 3', cells: ['900 000', '27 000'], margin: '3 %', bar: 'w-1/6 bg-success', abc: 'C', class: 'bg-warning-bg text-warning'},
-                {name: 'Направление 4', cells: ['600 000', '−24 000'], margin: '−4 %', bar: 'w-1/5 bg-error', abc: 'C', class: 'bg-error-bg text-error'},
-            ],
-            caption: 'Маржа по направлениям, условные данные',
-            note: 'Пример интерфейса, цифры условные.',
-        },
-        tone: 'muted',
-    } only %}
-    {# Кейсы подгружает компонент из модуля ClientCase (фон surface: после muted SaaS-блока, перед muted «Ценой»). #}
-    <twig:ClientCase:LatestResults id="service-cases" />
-    {% include 'website/sections/_service_cards.html.twig' with {
-        id: 'service-price',
-        title: 'От чего зависит цена',
-        subtitle: 'Стоимость называем после разбора вашей ситуации на бесплатной консультации.',
-        columns: 4,
-        tone: 'muted',
-        cards: [
-            {title: 'Оборот', text: 'Чем больше операций и денег в обороте, тем больше работы с учётом.'},
-            {title: 'Количество юрлиц', text: 'Каждое юридическое лицо добавляет данные, которые нужно свести в общую картину.'},
-            {title: 'Глубина погружения', text: 'От базовых отчётов и календаря до планирования и расчёта решений.'},
-            {title: 'Сложность отрасли', text: 'Строительство, торговля, маркетплейсы и производство требуют разной модели учёта.'},
+        screen_html: calendar,
+        label: 'Интеграции',
+        logos: [
+            {name: '1С', src: '/assets/integrations/1c.svg'},
+            {name: 'Сбер Бизнес', src: '/assets/integrations/sber-business.svg'},
+            {name: 'Т-Банк', src: '/assets/integrations/t-bank.svg'},
+            {name: 'Альфа-Банк', src: '/assets/integrations/alfa-bank.svg'},
+            {name: 'Точка', src: '/assets/integrations/tochka.svg'},
+            {name: 'Битрикс24', src: '/assets/integrations/bitrix24.svg'},
+            {name: 'Ozon'}, {name: 'Wildberries'},
         ],
     } only %}
-    {# Опыт («28 лет в бизнесе») не выводим, пока владелец не подтвердит цифру. #}
-    {% if show_founder %}
-    {% set founder = vf_team.people|first %}
-    {% include 'website/sections/_service_founder.html.twig' with {
-        id: 'service-founder',
-        title: 'Кто отвечает за методологию и качество',
-        person: {name: founder.name, role: founder.role, photo: founder.photo},
-        text: '[Короткий рассказ об опыте и подходе управляющего партнёра — заменить]',
+
+    {% include 'website/sections/_service_questions.html.twig' with {
+        title: 'С чем к нам приходят',
+        rows: [
+            {quote: '«Не понимаю, где бизнес зарабатывает, а где теряет»', answer: 'Считаем прибыль по направлениям и товарам, показываем, что развивать, а что закрывать.'},
+            {quote: '«По отчётам есть прибыль, а денег на счёте нет»', answer: 'Разбираем, куда ушли деньги: запасы, долги клиентов, выплаты. Видно в ДДС и балансе.'},
+            {quote: '«Кассовые разрывы узнаю в день платежа»', answer: 'Ведём платёжный календарь: разрыв видно за несколько недель, есть время перенести платёж.'},
+            {quote: '«Реклама на маркетплейсах съедает маржу»', answer: 'Считаем unit-экономику до CM3 и находим товары, которые работают в минус.'},
+        ],
     } only %}
+
+    <twig:ClientCase:LatestResults id="service-cases" title="Кейсы" :limit="4" />
+
+    {% if articles %}
+        <section class="website-container pt-section-start pb-4" aria-labelledby="service-articles">
+            <h2 class="font-display type-t2-article md:type-t2" id="service-articles">Газета: разборы для собственников</h2>
+            <ul class="my-8 grid gap-5 md:grid-cols-3">
+                {% for post in articles %}
+                    <li>{% include 'website/components/_post_card.html.twig' with {post: post, compact: true} only %}</li>
+                {% endfor %}
+            </ul>
+            {% include 'website/components/_button.html.twig' with {href: path('gazeta_index'), label: 'Вся Газета', arrow: true, size: 'xl'} only %}
+        </section>
     {% endif %}
-    {% include 'website/sections/_faq.html.twig' with {id: 'service-faq', title: 'Частые вопросы', items: vf_service_faq} only %}
+
+    <section class="website-container pt-section-start pb-4" aria-labelledby="service-industries">
+        <h2 class="font-display type-t2-article md:type-t2" id="service-industries">Финансовый директор для вашей отрасли</h2>
+        <p class="mt-4 max-w-measure type-t4 text-fg-secondary">Работаем с бизнесом от 2 млн ₽ оборота в месяц. Быстрее всего даём результат продавцам на Ozon и Wildberries.</p>
+        <ul class="my-8 flex flex-wrap gap-3">
+            {% for industry in ['Маркетплейсы', 'Торговля', 'Производство', 'Строительство', 'Услуги', 'Реклама', 'IT', 'Транспорт', 'Медицина'] %}
+                <li class="rounded-full border border-border px-4 py-2 type-t6 font-semibold">{{ industry }}</li>
+            {% endfor %}
+        </ul>
+        {% include 'website/components/_button.html.twig' with booking|merge({label: 'Обсудить задачу'}) only %}
+    </section>
+
+    {% include 'website/sections/_faq_split.html.twig' with {
+        id: 'service-faq', title: 'Вопросы и ответы', items: vf_service_faq, aside_first: true,
+        aside: {title: 'Не нашли свой вопрос?', text: 'Ответим на встрече или в мессенджере.', cta: {label: 'Задать вопрос', href: '#lead-form', attrs: modal}},
+    } only %}
+
+    {% include 'website/sections/_service_cards.html.twig' with {
+        id: 'service-other', title: 'Другие услуги', columns: 2, tone: 'outlined',
+        cards: [
+            {title: 'Финансовая модель', text: 'Прогноз прибыли и денег на 12 месяцев, сценарии решений.', link: {label: 'Подробнее', href: path('service_financial_model')}},
+            {title: 'Бухгалтерские услуги', text: 'Бухгалтерия, налоги и отчётность без штрафов и сюрпризов.', link: {label: 'Подробнее', href: path('service_accounting')}},
+        ],
+    } only %}
+
+    {% set partner = vf_team.people|first %}
     {% include 'website/sections/_lead_form.html.twig' with {
-        id: 'lead-form',
-        form: 'excursion',
+        id: 'lead-form', form: 'excursion', variant: 'brand',
         mobile_spacing: 'max-md:pb-section-end-service-contact',
-        variant: 'panel',
-        badge: 'Заявка',
-        title: 'Разберём вашу финансовую ситуацию бесплатно',
-        text: 'Расскажите о бизнесе — покажем, где теряется прибыль и с чего начать.',
-        form_title: 'Бесплатная консультация',
-        action_label: 'Бесплатная консультация',
+        title: 'Обсудим ваши задачи',
+        text: 'Расскажем, как выстроить управленческий учёт в вашем бизнесе: прибыль по направлениям, платёжный календарь и точки роста.',
+        subtext: 'Оставьте контакты — свяжемся и договоримся о встрече.',
+        action_label: 'Записаться на разбор',
+        person: {image: partner.photo, image_webp: partner.photo_webp, alt: partner.name ~ ', ' ~ partner.role},
     } only %}
 {% endblock %}

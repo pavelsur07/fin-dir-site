@@ -1,0 +1,25 @@
+{# Цена в тыс. ₽. Вход: title, price {from, to, note}, scale_max, accent (тёмный фон).
+   SVG масштабирует координаты в единицах шкалы до ширины карточки. #}
+{% set ticks = [0, 100, 200, scale_max] %}
+{% set range = 'от ' ~ (price.from|replace({'.': ','})) ~ ' до ' ~ (price.to|replace({'.': ','})) ~ ' тыс. ₽' %}
+<div class="relative isolate flex flex-col gap-4 overflow-hidden rounded-xl p-5 md:p-8 {{ accent ? 'bg-accent-fill text-white' : 'border border-border bg-surface text-fg' }}">
+    {% if accent %}<div class="absolute inset-y-0 left-3/4 -z-10 w-1/2 -skew-x-12 bg-white/10" aria-hidden="true"></div>{% endif %}
+    <h3 class="type-t3">{{ title }}</h3>
+    <p class="font-display type-t-code md:type-t2-article xl:type-t2">{{ range }}</p>
+    <div role="img" aria-label="{{ title }}: {{ range }} в месяц, шкала от 0 до {{ scale_max }} тыс. ₽">
+        <svg class="h-4 w-full" viewBox="0 0 {{ scale_max }} 16" preserveAspectRatio="none" aria-hidden="true">
+            <rect y="4" width="{{ scale_max }}" height="8" rx="3" class="fill-current {{ accent ? 'opacity-20' : 'opacity-10' }}"/>
+            {% for tick in ticks %}
+                <line x1="{{ tick }}" x2="{{ tick }}" y1="0" y2="16" class="stroke-current opacity-30"/>
+            {% endfor %}
+            <rect x="{{ price.from }}" y="4" width="{{ price.to - price.from }}" height="8" rx="3" class="fill-current"/>
+        </svg>
+        <svg class="mt-1 h-5 w-full fill-current type-t7 tabular-nums" aria-hidden="true">
+            {% for tick in ticks %}
+                <text x="{{ 100 * tick / scale_max }}%" y="14" text-anchor="{{ loop.first ? 'start' : (loop.last ? 'end' : 'middle') }}">{{ tick }}</text>
+            {% endfor %}
+        </svg>
+        <p class="mt-1 type-t7">тыс. ₽ в месяц</p>
+    </div>
+    <p class="type-t5 {{ accent ? 'text-cobalt-100' : 'text-fg-secondary' }}">{{ price.note }}</p>
+</div>

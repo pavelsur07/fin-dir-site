@@ -1,25 +1,46 @@
 {#
     Сравнение двух вариантов. Аргументы: id, title, left {title, items}, right {title, items, accent (необязательно)}, tone.
     Правая колонка с accent выделена как рекомендуемая.
+    Для цен передать subtitle, scale_max, example {text, saving_month, saving_note} и price вместо items в обеих колонках.
 #}
 {% set muted = tone|default('surface') == 'muted' %}
-<section class="{{ muted ? 'bg-surface-muted' : 'bg-surface' }} website-section" id="{{ id }}" aria-labelledby="{{ id }}-title">
+<section class="{{ muted ? 'bg-surface-muted' : 'bg-surface' }} {{ example is defined ? 'pt-section-start pb-4' : 'website-section' }}" id="{{ id }}" aria-labelledby="{{ id }}-title">
     <div class="website-container">
-        <h2 class="font-display font-extrabold mb-12 max-w-measure type-t2-article text-fg md:type-t2" id="{{ id }}-title">{{ title }}</h2>
+        <h2 class="font-display font-extrabold {{ example is defined ? 'mb-4' : 'mb-12 max-w-measure' }} type-t2-article text-fg md:type-t2" id="{{ id }}-title">{{ title }}</h2>
+        {% if subtitle is defined %}<p class="mb-8 max-w-measure type-t4 text-fg-secondary">{{ subtitle }}</p>{% endif %}
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
             {% for column in [left, right] %}
-                <div class="flex flex-col gap-4 rounded-lg p-6 md:p-8 {{ column.accent|default(false) ? 'border-2 border-accent bg-surface' : 'border border-border bg-surface-muted' }}">
-                    <h3 class="type-t3 text-fg">{{ column.title }}</h3>
-                    <ul class="flex flex-col gap-3">
-                        {% for item in column.items %}
-                            <li class="flex gap-3 type-t6 text-fg-secondary">
-                                {% include 'website/components/_icon.html.twig' with {name: column.accent|default(false) ? 'check' : 'x', class: column.accent|default(false) ? 'size-icon-md shrink-0 text-accent' : 'size-icon-md shrink-0 text-fg-muted'} only %}
-                                <span>{{ item }}</span>
-                            </li>
-                        {% endfor %}
-                    </ul>
-                </div>
+                {% if column.price is defined %}
+                    {% include 'website/components/_price_range.html.twig' with {
+                        title: column.title, price: column.price, scale_max: scale_max, accent: column.accent|default(false),
+                    } only %}
+                {% else %}
+                    <div class="flex flex-col gap-4 rounded-lg p-6 md:p-8 {{ column.accent|default(false) ? 'border-2 border-accent bg-surface' : 'border border-border bg-surface-muted' }}">
+                        <h3 class="type-t3 text-fg">{{ column.title }}</h3>
+                        <ul class="flex flex-col gap-3">
+                            {% for item in column.items %}
+                                <li class="flex gap-3 type-t6 text-fg-secondary">
+                                    {% include 'website/components/_icon.html.twig' with {name: column.accent|default(false) ? 'check' : 'x', class: column.accent|default(false) ? 'size-icon-md shrink-0 text-accent' : 'size-icon-md shrink-0 text-fg-muted'} only %}
+                                    <span>{{ item }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
             {% endfor %}
         </div>
+        {% if example is defined %}
+            <div class="mt-6 flex flex-col justify-between gap-6 rounded-xl bg-surface-muted p-6 md:p-8 lg:flex-row lg:items-center">
+                <div class="max-w-measure">
+                    <h3 class="mb-2 type-t7 font-bold text-accent uppercase">Пример расчёта</h3>
+                    <p class="type-t4">{{ example.text }}</p>
+                </div>
+                <div class="rounded-lg border border-border bg-surface px-6 py-5 lg:w-1/3 lg:shrink-0 xl:w-1/4">
+                    <p class="type-t6 text-fg-secondary">Экономия в месяц</p>
+                    <p class="font-display type-t2-article text-success">{{ example.saving_month }}</p>
+                    <p class="mt-1 type-t6 text-fg-secondary">{{ example.saving_note }}</p>
+                </div>
+            </div>
+        {% endif %}
     </div>
 </section>

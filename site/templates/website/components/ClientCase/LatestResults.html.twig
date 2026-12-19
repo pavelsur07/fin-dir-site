@@ -1,21 +1,23 @@
-{#
-    Шаблон компонента ClientCase:LatestResults (данные -- this.cases, настройки -- свойства компонента).
-    Заголовок, кнопка «Все кейсы» справа и сетка карточек (components/_case_card). Нет кейсов -- секции нет.
-    Обложки у кейса нет, поэтому карточка без изображения.
-#}
+{# Опубликованные кейсы. При limit=4 — компактные карточки в четыре колонки. #}
 {% set cases = this.cases %}
 {% if cases is not empty %}
-    <section class="{{ this.tone == 'muted' ? 'bg-surface-muted' : 'bg-surface' }} website-section" id="{{ this.id }}" aria-labelledby="{{ this.id }}-title" data-vf-component="latest-case-results">
+    {% set compact = this.limit == 4 %}
+    <section class="{{ this.tone == 'muted' ? 'bg-surface-muted' : 'bg-surface' }} {{ compact ? 'pt-section-start pb-4' : 'website-section' }}" id="{{ this.id }}" aria-labelledby="{{ this.id }}-title" data-vf-component="latest-case-results">
         <div class="website-container">
-            <div class="mb-12 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            {% set button %}{% include 'website/components/_button.html.twig' with {
+                label: this.allLabel, href: path('app_cases_index'), variant: 'secondary',
+                full_mobile: not compact, arrow: compact, size: compact ? 'xl' : 'lg',
+            } only %}{% endset %}
+            <div class="{{ compact ? 'mb-8' : 'mb-12 flex flex-col gap-4 md:flex-row md:items-end md:justify-between' }}">
                 <h2 class="font-display font-extrabold type-t2-article text-fg md:type-t2" id="{{ this.id }}-title">{{ this.title }}</h2>
-                {% include 'website/components/_button.html.twig' with {label: this.allLabel, href: path('app_cases_index'), variant: 'secondary', full_mobile: true} only %}
+                {% if not compact %}{{ button }}{% endif %}
             </div>
-            <ul class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 lg:grid-cols-3">
+            <ul class="grid grid-cols-1 gap-4 md:grid-cols-2 {{ compact ? 'mb-8 md:gap-5 lg:grid-cols-4' : 'md:gap-6 lg:grid-cols-3' }}">
                 {% for case in cases %}
-                    <li>{% include 'website/components/_case_card.html.twig' with {case: case} only %}</li>
+                    <li>{% include 'website/components/_case_card.html.twig' with {case: case, compact: compact} only %}</li>
                 {% endfor %}
             </ul>
+            {% if compact %}{{ button }}{% endif %}
         </div>
     </section>
 {% endif %}

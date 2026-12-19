@@ -1,28 +1,36 @@
 {#
     Секция с карточками для страниц услуг.
     Аргументы: id, title, subtitle (необязательно), cards [{title, text, icon (необязательно), label (необязательно), link {label, href} (необязательно) -- кнопка внизу карточки}],
-    columns (2 | 3 | 4; по умолчанию 3), tone ('surface' | 'muted'; по умолчанию surface), note (необязательно).
+    columns (2 | 3 | 4; по умолчанию 3), tone ('surface' | 'muted' | 'outlined'; по умолчанию surface), note (необязательно).
     Карточка контрастна фону секции: на surface -- bg-surface-muted, на muted -- bg-surface.
 #}
 {% set muted = tone|default('surface') == 'muted' %}
+{% set outlined = tone|default('surface') == 'outlined' %}
 {% set grid = {2: 'md:grid-cols-2', 3: 'md:grid-cols-2 lg:grid-cols-3', 4: 'md:grid-cols-2 lg:grid-cols-4'}[columns|default(3)] %}
-<section class="{{ muted ? 'bg-surface-muted' : 'bg-surface' }} website-section" id="{{ id }}" aria-labelledby="{{ id }}-title">
+<section class="{{ muted ? 'bg-surface-muted' : 'bg-surface' }} {{ outlined ? 'pt-section-start pb-4' : 'website-section' }}" id="{{ id }}" aria-labelledby="{{ id }}-title">
     <div class="website-container">
         <h2 class="font-display font-extrabold type-t2-article text-fg md:type-t2" id="{{ id }}-title">{{ title }}</h2>
         {% if subtitle|default(null) %}<p class="mt-3 max-w-measure type-t4 text-fg-secondary">{{ subtitle }}</p>{% endif %}
-        <ul class="mt-12 grid grid-cols-1 gap-4 md:gap-6 {{ grid }}">
+        <ul class="{{ outlined ? 'mt-8' : 'mt-12' }} grid grid-cols-1 gap-4 md:gap-6 {{ grid }}">
             {% for card in cards %}
-                <li class="flex flex-col gap-3 rounded-lg p-6 {{ muted ? 'bg-surface shadow-sm' : 'bg-surface-muted' }}">
+                <li class="flex flex-col gap-3 rounded-lg p-6 {{ outlined ? 'border border-border bg-surface md:p-8' : (muted ? 'bg-surface shadow-sm' : 'bg-surface-muted') }}">
                     {% if card.icon|default(null) %}
                         {% include 'website/components/_icon.html.twig' with {name: card.icon, class: 'size-icon-lg text-accent'} only %}
                     {% endif %}
                     {% if card.label|default(null) %}<p class="type-t-mono-sm text-fg-muted">{{ card.label }}</p>{% endif %}
-                    <h3 class="type-h4 text-fg">{{ card.title }}</h3>
+                    <h3 class="{{ outlined ? 'type-t3' : 'type-h4' }} text-fg">{{ card.title }}</h3>
                     <p class="type-t6 text-fg-secondary">{{ card.text }}</p>
                     {% if card.link|default(null) %}
-                        <div class="mt-auto pt-3">
-                            {% include 'website/components/_button.html.twig' with {label: card.link.label, href: card.link.href, variant: 'primary', arrow: true} only %}
-                        </div>
+                        {% if outlined %}
+                            <a class="mt-auto inline-flex min-h-control-touch items-center gap-2 self-start type-t5 font-semibold text-accent hover:underline focus-visible:shadow-focus" href="{{ card.link.href }}">
+                                {{ card.link.label }}
+                                {% include 'website/components/_icon.html.twig' with {name: 'arrow-right', class: 'size-icon-sm'} only %}
+                            </a>
+                        {% else %}
+                            <div class="mt-auto pt-3">
+                                {% include 'website/components/_button.html.twig' with {label: card.link.label, href: card.link.href, variant: 'primary', arrow: true} only %}
+                            </div>
+                        {% endif %}
                     {% endif %}
                 </li>
             {% endfor %}

@@ -1,0 +1,37 @@
+{# Обязанности. Вход: title, person из vf_team, groups [{title, items [{title, text}]}], button для _button, note. #}
+<section id="service-duties" class="website-container pt-section-start pb-4" aria-labelledby="service-duties-title">
+    <h2 class="mb-8 font-display type-t2-article md:type-t2" id="service-duties-title">{{ title }}</h2>
+    <div class="flex flex-col items-start gap-8 lg:flex-row">
+        <figure class="relative aspect-3/4 w-full max-w-hero-title shrink-0 overflow-hidden rounded-lg bg-surface-muted lg:w-4/15">
+            {% include 'website/components/_portrait.html.twig' with {
+                src: person.photo, webp_base: person.photo_webp, alt: '', sizes: '345px',
+                class: 'absolute bottom-0 left-1/2 h-24/25 w-auto max-w-none -translate-x-1/2',
+            } only %}
+            <figcaption class="absolute bottom-4 left-4 flex flex-col rounded-md bg-surface px-4 py-2 type-t6">
+                <strong>{{ person.name }}</strong>
+                <span class="text-fg-secondary">{{ person.role }}</span>
+            </figcaption>
+        </figure>
+        <div>
+            <div class="grid gap-6 md:grid-cols-3">
+                {% for group in groups %}
+                    <div>
+                        <h3 class="border-b border-border pb-3 type-t7 font-bold text-accent uppercase">{{ group.title }}</h3>
+                        <ul>
+                            {% for item in group.items %}
+                                <li class="mt-4">
+                                    <h4 class="type-t4 font-bold">{{ item.title }}</h4>
+                                    <p class="mt-1 type-t5 text-fg-secondary">{{ item.text }}</p>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endfor %}
+            </div>
+            <div class="mt-8 flex flex-wrap items-center gap-4">
+                {% include 'website/components/_button.html.twig' with button only %}
+                <p class="type-t6 text-fg-secondary">{{ note }}</p>
+            </div>
+        </div>
+    </div>
+</section>

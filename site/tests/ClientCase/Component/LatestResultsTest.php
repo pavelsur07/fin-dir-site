@@ -21,8 +21,8 @@ final class LatestResultsTest extends WebTestCase
 
             self::assertResponseIsSuccessful($path);
             self::assertSelectorCount(1, 'section#'.$id.'[data-vf-component="latest-case-results"]', $path);
-            self::assertSelectorTextContains('#'.$id.'-title', 'Результаты клиентов в цифрах');
-            self::assertSelectorCount(3, '#'.$id.' [data-vf-component="case-card"]', $path);
+            self::assertSelectorTextContains('#'.$id.'-title', 'Кейсы');
+            self::assertSelectorCount(4, '#'.$id.' [data-vf-component="case-card"]', $path);
             self::assertSelectorExists('#'.$id.' a[href="/cases"]', $path);
             self::assertSelectorExists('section#'.$id.'.'.$background, $path);
         }
