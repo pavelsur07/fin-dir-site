@@ -1,18 +1,24 @@
 {#
     Блок «Кто за это отвечает»: фото, имя, должность, опыт и текст.
-    Аргументы: id, title, person {name, role, experience (необязательно), photo}, text, tone.
+    Аргументы: id, title, person {name, role, experience (необязательно), photo, photo_webp (необязательно)}, text, tone, button (необязательно).
 #}
 {% set muted = tone|default('surface') == 'muted' %}
 <section class="{{ muted ? 'bg-surface-muted' : 'bg-surface' }} website-section" id="{{ id }}" aria-labelledby="{{ id }}-title">
     <div class="website-container grid grid-cols-1 items-center gap-8 lg:grid-cols-3 lg:gap-12">
         <div class="aspect-portrait w-full max-w-modal-sm overflow-hidden rounded-lg bg-border-subtle">
-            <img class="size-full object-cover object-top" src="{{ person.photo }}" alt="{{ person.name }}, {{ person.role|lower }}" width="1122" height="1402" loading="lazy" decoding="async">
+            {% include 'website/components/_portrait.html.twig' with {
+                src: person.photo, webp_base: person.photo_webp|default(null), sizes: '(max-width: 480px) 100vw, 400px',
+                alt: person.name ~ ', ' ~ person.role|lower, class: 'size-full object-cover object-top',
+            } only %}
         </div>
         <div class="flex flex-col gap-4 lg:col-span-2">
             <h2 class="font-display font-extrabold type-t2-article text-fg md:type-t2" id="{{ id }}-title">{{ title }}</h2>
             <p class="type-t3 text-fg">{{ person.name }}</p>
             <p class="type-t6 text-fg-secondary">{{ person.role }}{% if person.experience|default(null) %} · {{ person.experience }}{% endif %}</p>
             <p class="max-w-measure type-t4 text-fg-secondary">{{ text }}</p>
+            {% if button|default(null) %}
+                <div>{% include 'website/components/_button.html.twig' with button only %}</div>
+            {% endif %}
         </div>
     </div>
 </section>
