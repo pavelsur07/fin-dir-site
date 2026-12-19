@@ -9,6 +9,8 @@ parameters:
   # Пусто -- уведомления о заявках выключены, заявки всё равно сохраняются.
   env(LEAD_RELAY_URL): ''
   env(LEAD_RELAY_TOKEN): ''
+  env(POST_AI_API_URL): 'https://mybots.vashfindir.ru'
+  env(POST_AI_API_TOKEN): ''
   env(DOCS_MCP_ENABLED): '0'
   env(DOCS_MCP_ACTOR): ''
   env(DOCS_MCP_PROFILE): 'published-reader'
@@ -27,6 +29,7 @@ services:
     resource: '../src/'
     exclude:
       - '../src/Kernel.php'
+      - '../src/Publication/DTO/PostAi/'
       - '../src/Documentation/Mcp/DocMcpAccess.php'
       - '../src/Documentation/Mcp/DocMcpToolHandler.php'
 
@@ -58,6 +61,11 @@ services:
   Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler:
     arguments:
       - '%env(DATABASE_URL)%'
+
+  # Отдельный клиент без HTTP-профайлера для неопубликованных статей.
+  post_ai.http_client:
+    class: Symfony\Contracts\HttpClient\HttpClientInterface
+    factory: ['Symfony\Component\HttpClient\HttpClient', 'create']
 
   # HTTP-клиент Битрикс24: без логгера (в URL вебхука токен) и без доступа во внутреннюю сеть.
   bitrix24.http_client.inner:

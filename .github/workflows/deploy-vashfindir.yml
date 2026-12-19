@@ -76,11 +76,15 @@ jobs:
 
             - name: Deploy Symfony over SSH
               uses: appleboy/ssh-action@v1.2.0
+              env:
+                  VF_POST_AI_API_URL: ${{ vars.VF_POST_AI_API_URL || 'https://mybots.vashfindir.ru' }}
+                  VF_POST_AI_API_TOKEN: ${{ secrets.VF_POST_AI_API_TOKEN }}
               with:
                   host: ${{ secrets.SSH_HOST }}
                   username: ${{ secrets.SSH_USER }}
                   key: ${{ secrets.SSH_KEY }}
                   port: ${{ secrets.SSH_PORT }}
+                  envs: VF_POST_AI_API_URL,VF_POST_AI_API_TOKEN
                   script: |
                       set -euo pipefail
                       
@@ -145,8 +149,8 @@ jobs:
                       
                       export PHP_CHECK_COMPOSE="${COMPOSE_CMD[*]}"
 
-                      echo "==> render compose config"
-                      "${COMPOSE[@]}" config > /tmp/vashfindir.compose.rendered.yml
+                      echo "==> validate compose config"
+                      "${COMPOSE[@]}" config --quiet
                       
                       echo "==> pull Symfony images"
                       "${COMPOSE[@]}" pull site-php-fpm site-php-cli

@@ -17,6 +17,7 @@
     } only %}
         {% block actions %}
             {% if post %}
+                <span data-admin-ai-open hidden>{% include 'admin/_button.html.twig' with {label: 'ИИ-помощник', type: 'button'} only %}</span>
                 {% include 'admin/posts/_status_actions.html.twig' with {id: post.id, actions: status_actions} only %}
                 <a class="admin-link" href="{{ path('admin_post_preview', {id: post.id}) }}">Предпросмотр</a>
                 {% if post.status.value == 'published' %}
@@ -33,6 +34,9 @@
         {id: 'cover', label: 'Обложка', fields: [form.coverUpload, form.coverAlt]|merge(form.removeCover is defined ? [form.removeCover] : [])},
         {id: 'seo', label: 'SEO', fields: [form.metaTitle, form.metaDescription, form.formTitle]},
     ] %}
+    {% if post %}
+        {% set tabs = tabs|merge([{id: 'ai', label: 'ИИ-помощник', fields: []}]) %}
+    {% endif %}
 
     {{ form_start(form, {attr: {'data-admin-post-form': '', class: 'max-w-container rounded-lg border bg-white p-4 md:p-6', novalidate: 'novalidate'}}) }}
         {% if form.vars.errors|length > 0 %}
@@ -52,6 +56,10 @@
         {% for tab in tabs %}
             <section class="mb-6" role="tabpanel" id="post-panel-{{ tab.id }}" aria-labelledby="post-tab-{{ tab.id }}" data-admin-tab-panel>
                 <h2 class="mb-4 type-t3" data-admin-tab-heading>{{ tab.label }}</h2>
+
+                {% if tab.id == 'ai' %}
+                    {% include 'admin/posts/_ai_assistant.html.twig' with {post: post, slug_locked: form.slug.vars.disabled} only %}
+                {% endif %}
 
                 {% if tab.id == 'cover' %}
                     {% if post and post.cover %}
@@ -91,6 +99,9 @@
                                 {{ form_widget(field, {attr: field.vars.attr|merge({class: 'admin-field w-full'})}) }}
                                 <p class="mt-1 type-t6 text-fg-secondary" data-admin-cover-drop-hint hidden>Можно перетащить фотографию сюда.</p>
                             </div>
+                            {% if post %}
+                                <div class="mt-2" data-ai-cancel-cover hidden>{% include 'admin/_button.html.twig' with {label: 'Отменить выбор ИИ-обложки', type: 'button'} only %}</div>
+                            {% endif %}
                             {{ form_widget(form.coverCrop) }}
                             {{ form_errors(form.coverCrop) }}
                             <p class="mt-2 type-t6 text-fg-secondary" data-admin-cover-message role="status" hidden></p>

@@ -1,0 +1,70 @@
+<div class="max-w-measure space-y-4" data-admin-ai hidden
+     data-url="{{ path('admin_post_ai_history', {id: post.id}) }}"
+     data-token="{{ csrf_token('post-ai-' ~ post.id) }}">
+    <div class="flex flex-wrap items-center gap-2">
+        <span data-ai-prepare>{% include 'admin/_button.html.twig' with {label: 'Подготовить статью с ИИ', type: 'button', variant: 'primary'} only %}</span>
+        <span data-ai-refresh>{% include 'admin/_button.html.twig' with {label: 'Обновить статус', type: 'button'} only %}</span>
+    </div>
+    <p class="type-t6 text-fg-secondary" data-ai-status role="status">Подготовка использует текущий текст статьи, включая несохранённые изменения.</p>
+    <p class="type-t6 text-error" data-ai-error role="alert" hidden></p>
+    <div data-ai-history hidden>
+        <label for="ai-history" class="mb-1 block type-t6 text-fg-secondary">Подготовки статьи</label>
+        <select id="ai-history" class="admin-field w-full" data-ai-select></select>
+    </div>
+    <div class="space-y-2" data-ai-pending></div>
+    <template data-ai-pending-template>
+        <div class="flex flex-wrap items-center gap-2">
+            <p class="type-t6 text-fg-secondary" data-ai-pending-label>Ожидает подтверждения отправки</p>
+            <span data-ai-retry>{% include 'admin/_button.html.twig' with {label: 'Повторить отправку', type: 'button'} only %}</span>
+        </div>
+    </template>
+    <div class="space-y-4" data-ai-result hidden>
+        <p class="type-t6 font-semibold text-error" data-ai-stale hidden>Текст или версия статьи изменились. Проверьте прежние результаты перед применением и подготовьте актуальный текст для новой генерации.</p>
+        <p class="type-t6 text-fg-secondary" data-ai-context-changed hidden>Заголовок или рубрика отличаются от снимка подготовки. Проверьте актуальность предложений.</p>
+        <h3 class="type-t3">Предложения для статьи</h3>
+        {% set fields = [
+            {name: 'metaTitle', key: 'meta_title', label: 'SEO Title', max: 70},
+            {name: 'metaDescription', key: 'meta_description', label: 'SEO Description', max: 170},
+            {name: 'title', key: 'title', label: 'Заголовок', max: 200},
+            {name: 'excerpt', key: 'excerpt', label: 'Анонс', max: 300},
+            {name: 'slug', key: 'slug', label: 'Адрес (slug)', max: 150},
+        ] %}
+        {% for field in fields %}
+            {% if field.name == 'slug' and slug_locked %}
+                <p class="type-t6 text-fg-secondary">Адрес опубликованной статьи защищён.</p>
+            {% else %}
+                <section class="space-y-2 rounded-md border border-border-subtle p-3" data-ai-field="{{ field.name }}" data-key="{{ field.key }}">
+                    <h4 class="type-t6 font-semibold">{{ field.label }}</h4>
+                    <div class="grid gap-3 md:grid-cols-2">
+                        <div class="min-w-0">
+                            <p class="type-t7 text-fg-secondary">Текущее значение</p>
+                            <p class="type-t6 whitespace-pre-wrap break-words" data-ai-current></p>
+                        </div>
+                        <div class="min-w-0">
+                            <label for="ai-{{ field.name }}" class="mb-1 block type-t6 text-fg-secondary">Предложение</label>
+                            <textarea id="ai-{{ field.name }}" class="admin-field w-full" maxlength="{{ field.max }}" rows="3" data-ai-value></textarea>
+                        </div>
+                    </div>
+                    <span data-ai-apply>{% include 'admin/_button.html.twig' with {label: 'Применить', type: 'button'} only %}</span>
+                </section>
+            {% endif %}
+        {% endfor %}
+        <span data-ai-apply-all>{% include 'admin/_button.html.twig' with {label: 'Применить все поля', type: 'button'} only %}</span>
+        <section class="space-y-3 rounded-md border border-border-subtle p-4">
+            <h3 class="type-t3">Сюжет обложки</h3>
+            <label for="ai-plot" class="mb-1 block type-t6 text-fg-secondary">Описание для генерации</label>
+            <textarea id="ai-plot" class="admin-field w-full" rows="6" maxlength="2000" data-ai-plot></textarea>
+            <p class="type-t6 text-fg-secondary">Проверьте сюжет перед запуском. Каждый новый вариант обложки создаётся отдельным запросом.</p>
+            <span data-ai-generate>{% include 'admin/_button.html.twig' with {label: 'Сгенерировать обложку', type: 'button', variant: 'primary'} only %}</span>
+        </section>
+    </div>
+    <div class="space-y-4" data-ai-attempts></div>
+        <template data-ai-attempt-template>
+            <section class="space-y-2 rounded-md border border-border-subtle p-3">
+                <h4 class="type-t6 font-semibold" data-ai-attempt-status></h4>
+                <p class="type-t6 whitespace-pre-wrap break-words" data-ai-attempt-plot></p>
+                <img class="aspect-video w-full rounded-md border object-cover" alt="Вариант обложки" width="1200" height="675" loading="lazy" data-ai-attempt-image hidden>
+                <span data-ai-use-cover hidden>{% include 'admin/_button.html.twig' with {label: 'Использовать как обложку', type: 'button'} only %}</span>
+            </section>
+        </template>
+</div>

@@ -44,6 +44,10 @@ final class AdminPostTest extends WebTestCase
         yield 'редактирование' => ['GET', '/admin/posts/1/edit'];
         yield 'предпросмотр' => ['GET', '/admin/posts/1/preview'];
         yield 'публикация' => ['POST', '/admin/posts/1/publish'];
+        yield 'ИИ история' => ['GET', '/admin/posts/1/ai'];
+        yield 'ИИ подготовка' => ['POST', '/admin/posts/1/ai'];
+        yield 'ИИ запуск обложки' => ['POST', '/admin/posts/1/ai/prep-1/covers'];
+        yield 'ИИ изображение' => ['GET', '/admin/posts/1/ai/prep-1/covers/cover-1/image'];
         yield 'предпросмотр без сохранения' => ['POST', '/admin/posts/preview-draft'];
     }
 
