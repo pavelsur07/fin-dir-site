@@ -71,6 +71,8 @@ jobs:
                   printf 'script=%s\n' "$check_script" >> "$GITHUB_OUTPUT"
                   backup_script=$(make --no-print-directory site-database-backup-script | base64 -w0)
                   printf 'backup_script=%s\n' "$backup_script" >> "$GITHUB_OUTPUT"
+                  cover_script=$(make --no-print-directory --dry-run site-post-cover-optimize-production DC='$$PHP_CHECK_COMPOSE' | base64 -w0)
+                  printf 'cover_script=%s\n' "$cover_script" >> "$GITHUB_OUTPUT"
 
             - name: Deploy Symfony over SSH
               uses: appleboy/ssh-action@v1.2.0
@@ -263,3 +265,6 @@ jobs:
                           fi
                       done
                       "${COMPOSE[@]}" up -d --no-deps --wait --wait-timeout 90 site-scheduler
+
+                      echo "==> optimize legacy post covers (idempotent backfill)"
+                      printf '%s' '${{ steps.deployed_check.outputs.cover_script }}' | base64 -d | bash -eu
