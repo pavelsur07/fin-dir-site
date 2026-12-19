@@ -276,6 +276,7 @@ php-deployed-check:
 	for container in $$ids; do \
 		docker exec -i "$$container" php < scripts/check-php-runtime.php; \
 		docker exec "$$container" sh -ec 'php-fpm -v | grep -F "PHP 8.4.27 (fpm-fcgi)"; php-fpm -t'; \
+		docker exec -i "$$container" php < scripts/check-post-ai-api.php || echo 'Editorial API connection check failed'; \
 	done
 	$(PROD_DC) run --rm -T site-php-cli php < scripts/check-php-runtime.php
 	$(PROD_DC) run --rm -T site-php-cli php < scripts/check-documentation-mcp.php

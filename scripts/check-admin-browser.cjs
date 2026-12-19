@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const {crc32} = require('node:zlib');
+const {createHash} = require('node:crypto');
 const {chromium} = require('playwright');
 
 const root = '/workspace/site/var/tests/admin-browser';
@@ -133,6 +134,118 @@ async function checkMenu(page, name) {
     await menu.waitFor({state: 'hidden'});
 }
 
+async function checkPostAssistant(page, viewport, scale = 1) {
+    const body = page.locator('textarea[name="post[body]"]');
+    const text = 'Актуальный текст статьи для подготовки';
+    let preparation = null;
+    const commands = [];
+    const images = await page.evaluate(() => ['red', 'blue'].map(color => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1200;
+        canvas.height = 675;
+        const context = canvas.getContext('2d');
+        context.fillStyle = color;
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL('image/png').split(',')[1];
+    }));
+    const result = {
+        meta_title: 'SEO для статьи', meta_description: 'Описание для поиска',
+        title: 'Предложенный заголовок', excerpt: 'Предложенный анонс',
+        slug: 'ai-post', image_plot: 'Предложенный сюжет обложки',
+    };
+    await page.route(/\/admin\/posts\/\d+\/ai(?:\/.*)?$/, async route => {
+        const url = new URL(route.request().url());
+        if (route.request().method() === 'POST') {
+            const data = new URLSearchParams(route.request().postData());
+            commands.push({path: url.pathname, data});
+            if (url.pathname.endsWith('/ai')) {
+                assert.equal(data.get('body'), text);
+                preparation = {
+                    preparation_id: 'p-1', post_id: Number(url.pathname.split('/')[3]),
+                    status: 'ready', body_hash: createHash('sha256').update(text).digest('hex'), article_version: Number(data.get('version')), snapshot_title: data.get('title'), snapshot_rubric: data.get('rubric'), pending_covers: [],
+                    result, generations: [], operation_id: data.get('key'), error_code: null,
+                };
+                await route.fulfill({status: 202, json: preparation});
+            } else {
+                assert.equal(data.get('image_plot'), 'Сюжет, исправленный редактором');
+                const attempt = {generation_id: String(preparation.generations.length + 1), status: 'ready', image_plot: data.get('image_plot'), operation_id: data.get('key'), error_code: null};
+                preparation.generations.push(attempt);
+                if (viewport.width === 1440 && preparation.generations.length === 1) {
+                    // Бот принял команду, но HTTP-ответ потерялся.
+                    await route.abort();
+                    return;
+                }
+                await route.fulfill({status: 202, json: attempt});
+            }
+        } else if (url.pathname.endsWith('/image')) {
+            const index = Number(url.pathname.split('/').at(-2)) - 1;
+            await route.fulfill({contentType: 'image/png', body: Buffer.from(images[index], 'base64')});
+        } else if (url.pathname.endsWith('/ai')) {
+            await route.fulfill({json: {items: preparation ? [preparation] : []}});
+        } else {
+            await route.fulfill({json: preparation});
+        }
+    });
+    await page.locator('#post-tab-body').click();
+    await body.fill(text);
+    await page.locator('#post-tab-ai').click();
+    await page.locator('[data-ai-prepare] button').click();
+    await page.locator('[data-ai-result]').waitFor({state: 'visible'});
+    assert.equal(commands.length, 1, 'Image generation requires explicit confirmation');
+    await checkPage(page, 'AI suggestions');
+    await checkControlScale(page, 'AI suggestions', scale);
+    const title = page.locator('input[name="post[title]"]');
+    const oldTitle = await title.inputValue();
+    const seo = page.locator('[data-ai-field="metaTitle"]');
+    await seo.locator('[data-ai-value]').fill('Принятый SEO Title');
+    await seo.locator('button').click();
+    assert.equal(await page.locator('input[name="post[metaTitle]"]').inputValue(), 'Принятый SEO Title');
+    assert.equal(await title.inputValue(), oldTitle);
+    await page.locator('#post-tab-body').click();
+    await body.fill('Изменённый текст');
+    await page.locator('#post-tab-ai').click();
+    assert.equal(await page.locator('[data-ai-generate] button').isDisabled(), true);
+    await page.locator('#post-tab-body').click();
+    await body.fill(text);
+    await page.locator('#post-tab-ai').click();
+    await page.locator('[data-ai-plot]').fill('Сюжет, исправленный редактором');
+
+    if (viewport.width === 1440) {
+        const generate = page.locator('[data-ai-generate] button');
+        await generate.click();
+        await page.locator('[data-ai-error]').waitFor({state: 'visible'});
+        await page.locator('[data-ai-refresh] button').click();
+        await page.locator('[data-ai-use-cover] button').first().waitFor({state: 'visible'});
+        await generate.click();
+        await page.locator('[data-ai-use-cover] button').nth(1).waitFor({state: 'visible'});
+        assert.equal(commands.length, 3);
+        assert.notEqual(commands[1].data.get('key'), commands[2].data.get('key'));
+        await page.locator('[data-ai-use-cover] button').first().click();
+        await page.locator('[data-admin-cover-editor]').waitFor({state: 'visible'});
+        assert.equal(await page.locator('#post-panel-cover').isVisible(), true);
+        assert.equal(await page.locator('input[name="post[coverAlt]"]').inputValue(), '');
+        const color = await page.locator('[data-admin-cover-canvas]').evaluate(canvas => Array.from(canvas.getContext('2d').getImageData(10, 10, 1, 1).data));
+        assert.deepEqual(color, [255, 0, 0, 255]);
+        await page.locator('#post-tab-ai').click();
+        await page.locator('[data-ai-use-cover] button').nth(1).click();
+        await page.waitForFunction(() => {
+            const canvas = document.querySelector('[data-admin-cover-canvas]');
+            return canvas.getContext('2d').getImageData(10, 10, 1, 1).data[2] === 255;
+        });
+        await page.locator('[data-ai-cancel-cover] button').click();
+        assert.equal(await page.locator('input[name="post[coverUpload]"]').evaluate(input => input.files.length), 0);
+        // Задание восстанавливается после повторной загрузки формы.
+        await page.locator('form[data-admin-post-form]').dispatchEvent('submit');
+        await load(page, 'post-form');
+        await page.locator('#post-tab-body').click();
+        await page.locator('textarea[name="post[body]"]').fill(text);
+        await page.locator('#post-tab-ai').click();
+        await page.locator('[data-ai-use-cover] button').nth(1).waitFor({state: 'visible'});
+        assert.equal(commands.length, 3);
+    }
+    await page.locator('#post-tab-seo').click();
+}
+
 (async () => {
     const browser = await chromium.launch({headless: true, args: ['--no-sandbox']});
     let checks = 0;
@@ -159,8 +272,11 @@ async function checkMenu(page, name) {
                     await checkMenu(page, `${name} ${viewport.width}x${viewport.height}`);
                 }
                 if (name === 'post-form') {
+                    await checkPostAssistant(page, viewport);
                     await page.locator('[role="tab"]').first().focus();
                     await page.keyboard.press('End');
+                    assert.equal(await page.locator('#post-tab-ai').getAttribute('aria-selected'), 'true');
+                    await page.locator('#post-tab-seo').click();
                     assert.equal(await page.locator('#post-tab-seo').getAttribute('aria-selected'), 'true');
                     assert.equal(await page.locator('#post-panel-seo').isVisible(), true);
                     assert.equal(await page.locator('#post-panel-main').isVisible(), false);
@@ -240,6 +356,10 @@ async function checkMenu(page, name) {
             await enlargedPage.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
             await checkPage(enlargedPage, name);
             await checkControlScale(enlargedPage, name, 2);
+            if (name === 'post-form') {
+                await checkPostAssistant(enlargedPage, {width: 375}, 2);
+                await enlargedPage.locator('form[data-admin-post-form]').dispatchEvent('submit');
+            }
             if (name === 'login') await enlargedPage.screenshot({path: '/artifacts/login-text-200.png', fullPage: true});
             checks++;
         }
@@ -270,6 +390,12 @@ async function checkMenu(page, name) {
                 assert.equal(geometry.position, 'static');
                 assert.ok(geometry.bottom <= geometry.containerBottom + 1, `${name}: fallback clipping`);
                 checks++;
+            }
+            if (!javaScriptEnabled) {
+                await load(page, 'post-form');
+                assert.equal(await page.locator('textarea[name="post[body]"]').isVisible(), true);
+                assert.equal(await page.locator('[data-admin-save-bar] button[type="submit"]').isVisible(), true);
+                assert.equal(await page.locator('[data-admin-ai]').isVisible(), false);
             }
             await fallback.close();
         }

@@ -81,6 +81,8 @@ services:
       # Необязательны: без них заявки сохраняются, но уведомления в Telegram не уходят.
       LEAD_RELAY_URL: ${VF_LEAD_RELAY_URL:-}
       LEAD_RELAY_TOKEN: ${VF_LEAD_RELAY_TOKEN:-}
+      POST_AI_API_URL: ${VF_POST_AI_API_URL:-https://mybots.vashfindir.ru}
+      POST_AI_API_TOKEN: ${VF_POST_AI_API_TOKEN:-}
     depends_on:
       site-postgres:
         condition: service_healthy
@@ -118,6 +120,8 @@ services:
       # Необязательны: без них заявки сохраняются, но уведомления в Telegram не уходят.
       LEAD_RELAY_URL: ${VF_LEAD_RELAY_URL:-}
       LEAD_RELAY_TOKEN: ${VF_LEAD_RELAY_TOKEN:-}
+      POST_AI_API_URL: ${VF_POST_AI_API_URL:-https://mybots.vashfindir.ru}
+      POST_AI_API_TOKEN: ${VF_POST_AI_API_TOKEN:-}
     networks:
       - internal
     command: ["sh"]

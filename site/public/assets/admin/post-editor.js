@@ -54,7 +54,8 @@
     // Несохранённые правки: предупреждение браузера при уходе со страницы.
     const dirtyNote = form.querySelector('[data-admin-dirty]');
     let dirty = false;
-    const markDirty = () => {
+    const markDirty = (event) => {
+        if (event.target.closest('[data-admin-ai]')) return;
         if (!dirty) {
             dirty = true;
             if (dirtyNote) {
@@ -161,12 +162,17 @@
         vertical.disabled = crop.height === bitmap.height;
         zoom.disabled = Math.min(Math.floor(bitmap.width / 16), Math.floor(bitmap.height / 9)) === 75;
     };
-    const load = async () => {
+    const load = async (event) => {
+        const requestedCrop = event instanceof CustomEvent ? event.detail?.crop : null;
         const current = ++sequence;
         bitmap?.close();
         bitmap = null;
         drag = null;
         reset();
+        if (typeof requestedCrop === 'string' && /^(?:100|[0-9]{1,2}),(?:100|[0-9]{1,2}),(?:100|[0-9]{1,2})$/.test(requestedCrop)) {
+            [horizontal.value, vertical.value, zoom.value] = requestedCrop.split(',');
+            position.value = requestedCrop;
+        }
         editor.hidden = true;
         if (previous) previous.hidden = false;
         setMessage('');
@@ -237,4 +243,403 @@
     canvas.addEventListener('lostpointercapture', () => { drag = null; });
     // Браузер может восстановить hidden-поле после ошибки, но файл всё равно нужно выбрать заново.
     reset();
+})();
+
+// Предложения ИИ остаются в отдельной панели до явного применения редактором.
+(() => {
+    const form = document.querySelector('form[data-admin-post-form]');
+    const panel = form?.querySelector('[data-admin-ai]');
+    if (!panel) return;
+
+    const field = (name) => form.elements.namedItem(`post[${name}]`);
+    const body = field('body');
+    const base = panel.dataset.url;
+    const find = (selector) => panel.querySelector(selector);
+    const button = (selector) => find(selector).querySelector('button');
+    const prepare = button('[data-ai-prepare]');
+    const refresh = button('[data-ai-refresh]');
+    const generate = button('[data-ai-generate]');
+    const applyAll = button('[data-ai-apply-all]');
+    const result = find('[data-ai-result]');
+    const stale = find('[data-ai-stale]');
+    const status = find('[data-ai-status]');
+    const error = find('[data-ai-error]');
+    const select = find('[data-ai-select]');
+    const plot = find('[data-ai-plot]');
+    const attempts = find('[data-ai-attempts]');
+    const fields = [...panel.querySelectorAll('[data-ai-field]')];
+    const tab = document.getElementById('post-tab-ai');
+    const open = document.querySelector('[data-admin-ai-open]');
+    const labels = {queued: 'В очереди', processing: 'Выполняется', ready: 'Готово', failed: 'Ошибка', outcome_unknown: 'Исход неизвестен'};
+    const failureLabel = (item) => item.status === 'outcome_unknown' ? 'Исход неизвестен. Возможна повторная оплата при новом запуске.' : item.status !== 'failed' ? labels[item.status] : ({
+        rate_limited: 'Превышен лимит сервиса. Повторите позже.',
+        unavailable: 'Сервис временно недоступен. Повторите запрос.',
+        invalid_response: 'Получен некорректный результат. Повторите запрос.',
+        expired: 'Срок подготовки истёк. Доступные обложки можно использовать.',
+        budget_exceeded: 'Исчерпан бюджет генерации.',
+        provider_auth: 'Проверьте подключение провайдера.',
+    })[item.error_code] || (item.retryable ? 'Ошибка подготовки. Можно запустить новую попытку.' : 'Ошибка подготовки. Проверьте параметры или подключение.');
+    const pending = new Map();
+    const history = new Map();
+    let current = null;
+    let displayed = null;
+    let displayedAttempts = '';
+    let busy = false;
+    let loaded = false;
+    let matching = false;
+    let bodyMatching = false;
+    let hashSequence = 0;
+    let timer;
+    let interval = 2000;
+    let coverRevision = 0;
+    let previousCover = null;
+    let selectingCover = false;
+    const coverInput = field('coverUpload');
+    const cancelCover = form.querySelector('[data-ai-cancel-cover]');
+    const coverChanged = () => {
+        coverRevision++;
+        if (!selectingCover) {
+            previousCover = null;
+            cancelCover.hidden = true;
+        }
+    };
+    coverInput.addEventListener('change', coverChanged);
+    field('coverAlt').addEventListener('input', () => coverRevision++);
+    field('removeCover')?.addEventListener('change', () => coverRevision++);
+
+    const normalize = (text) => text;
+    const hash = async (text) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), value => value.toString(16).padStart(2, '0')).join('');
+    const taskUrl = (id) => `${base}/${encodeURIComponent(id)}`;
+    const imageUrl = (id, attempt) => `${taskUrl(id)}/covers/${encodeURIComponent(attempt)}/image`;
+    const setError = (message) => {
+        error.textContent = message;
+        error.hidden = !message;
+    };
+    const active = (state) => state === 'queued' || state === 'processing';
+    const hasWork = () => current && (active(current.status) || current.generations.some(item => active(item.status)));
+
+    const updateButtons = () => {
+        prepare.disabled = busy || hasWork();
+        refresh.disabled = busy;
+        select.disabled = busy;
+        const applicable = matching && current?.status === 'ready' && !busy;
+        applyAll.disabled = !applicable;
+        fields.forEach(row => row.querySelector('button').disabled = !applicable);
+        generate.disabled = !applicable || hasWork();
+        attempts.querySelectorAll('button').forEach(control => control.disabled = !bodyMatching || busy);
+        find('[data-ai-pending]').querySelectorAll('button').forEach(control => control.disabled = busy);
+        find('[data-ai-context-changed]').hidden = !current || (current.snapshot_title === field('title').value && current.snapshot_rubric === rubric());
+        stale.hidden = !current || matching;
+    };
+
+    const rubric = () => field('rubric').selectedOptions[0]?.value ? field('rubric').selectedOptions[0].textContent : '';
+    const snapshot = () => ({body: body.value, version: field('version').value, title: field('title').value, rubric: rubric()});
+    const checkBody = async () => {
+        const sequence = ++hashSequence;
+        matching = false;
+        bodyMatching = false;
+        updateButtons();
+        const text = normalize(body.value);
+        const expected = current?.body_hash;
+        const digest = expected ? await hash(text) : null;
+        if (sequence !== hashSequence) return false;
+        bodyMatching = !!expected && digest === expected && normalize(body.value) === text;
+        matching = bodyMatching && Number(field('version').value) === current.article_version;
+        updateButtons();
+        return matching;
+    };
+
+    const request = async (url, data) => {
+        const response = await fetch(url, {
+            method: data ? 'POST' : 'GET',
+            body: data ? new URLSearchParams({...data, _token: panel.dataset.token}) : undefined,
+            credentials: 'same-origin',
+            headers: {Accept: 'application/json'},
+            redirect: 'error',
+        });
+        const payload = await response.json();
+        if (!response.ok) {
+            const failure = new Error(payload.message || 'Не удалось получить результат.');
+            failure.reason = payload.error;
+            throw failure;
+        }
+        return payload;
+    };
+
+    // Сохраняются только идентификаторы операций, без текста статьи и сюжета.
+    const storageKey = (name) => `vf-post-ai:${base}:${name}`;
+    const readKey = (name) => {
+        try { return sessionStorage.getItem(storageKey(name)); } catch { return null; }
+    };
+    const storeKey = (name, value) => {
+        try {
+            if (value === null) sessionStorage.removeItem(storageKey(name));
+            else sessionStorage.setItem(storageKey(name), value);
+        } catch { /* Сессия браузера может быть недоступна. */ }
+    };
+    const reconcile = (item) => {
+        const ids = new Set([item.operation_id, ...item.generations.map(attempt => attempt.operation_id)].filter(Boolean));
+        for (const [fingerprint, key] of pending) {
+            if (ids.has(key)) {
+                pending.delete(fingerprint);
+                storeKey(fingerprint, null);
+            }
+        }
+        try {
+            const prefix = storageKey('');
+            const keys = Object.keys(sessionStorage).filter(key => key.startsWith(prefix) && ids.has(sessionStorage.getItem(key)));
+            keys.forEach(key => sessionStorage.removeItem(key));
+        } catch { /* Сессия браузера может быть недоступна. */ }
+    };
+    const submit = async (url, data) => {
+        const fingerprint = await hash(JSON.stringify([url, data.image_plot !== undefined ? {image_plot: data.image_plot} : data]));
+        const existingKey = pending.get(fingerprint) || readKey(fingerprint);
+        const unresolved = pending.size > 0 || [...history.values()].some(item => !item.preparation_id) || current?.pending_covers?.length;
+        if (!existingKey && unresolved && !confirm('Есть запрос с неподтверждённой отправкой. Новый запрос создаст ещё одну операцию. Продолжить?')) {
+            throw new Error('Восстановите предыдущую операцию или создайте новую.');
+        }
+        const key = existingKey || crypto.randomUUID();
+        pending.set(fingerprint, key);
+        storeKey(fingerprint, key);
+        let response;
+        try {
+            response = await request(url, {...data, key});
+        } catch (failure) {
+            if (['expired', 'invalid_input', 'idempotency_conflict', 'stale'].includes(failure.reason)) {
+                pending.delete(fingerprint);
+                storeKey(fingerprint, null);
+            }
+            throw failure;
+        }
+        pending.delete(fingerprint);
+        storeKey(fingerprint, null);
+        return response;
+    };
+
+    const syncCurrentFields = () => fields.forEach(row => {
+        row.querySelector('[data-ai-current]').textContent = field(row.dataset.aiField).value || '—';
+    });
+
+    const renderHistory = () => {
+        select.replaceChildren();
+        const values = [...history.values()].filter(item => item.preparation_id);
+        values.forEach((item, index) => {
+            const option = new Option(item.created_at ? new Date(item.created_at).toLocaleString('ru-RU') : `Подготовка ${index + 1}`, item.preparation_id);
+            select.append(option);
+        });
+        find('[data-ai-history]').hidden = values.length === 0;
+        if (current && values.some(item => item.preparation_id === current.preparation_id)) select.value = current.preparation_id;
+    };
+
+    const renderPending = () => {
+        const container = find('[data-ai-pending]');
+        container.replaceChildren();
+        const keys = [...history.values()].filter(item => !item.preparation_id).map(item => item.operation_id);
+        keys.push(...(current?.pending_covers || []));
+        keys.forEach(key => {
+            const row = find('[data-ai-pending-template]').content.cloneNode(true);
+            row.querySelector('button').addEventListener('click', () => run(async () => {
+                const receipt = await request(`${base}/retry/${encodeURIComponent(key)}`, {});
+                reconcile({operation_id: key, generations: []});
+                storeKey('selected', receipt.preparation_id);
+                current = null;
+                await loadHistory();
+            }));
+            container.append(row);
+        });
+    };
+
+    const renderAttempts = () => {
+        const items = current?.generations || [];
+        const signature = JSON.stringify([current?.preparation_id, items]);
+        if (signature === displayedAttempts) return;
+        displayedAttempts = signature;
+        attempts.replaceChildren();
+        items.forEach((item, index) => {
+            const card = find('[data-ai-attempt-template]').content.cloneNode(true);
+            card.querySelector('[data-ai-attempt-status]').textContent = `Обложка ${index + 1} · ${failureLabel(item)}`;
+            card.querySelector('[data-ai-attempt-plot]').textContent = item.image_plot;
+            if (item.status === 'ready') {
+                const url = imageUrl(current.preparation_id, item.generation_id);
+                const image = card.querySelector('img');
+                image.src = url;
+                image.hidden = false;
+                const use = card.querySelector('[data-ai-use-cover]');
+                use.hidden = false;
+                use.querySelector('button').addEventListener('click', () => run(async () => {
+                    const snapshot = normalize(body.value);
+                    const input = coverInput;
+                    const revision = coverRevision;
+                    const crop = field('coverCrop').value;
+                    if (await hash(snapshot) !== current.body_hash) throw new Error('Текст изменился.');
+                    if (Number(field('version').value) !== current.article_version && !confirm('Версия статьи изменилась, но текст совпадает. Использовать эту обложку?')) return;
+                    const response = await fetch(url, {credentials: 'same-origin', redirect: 'error'});
+                    if (!response.ok || response.headers.get('content-type') !== 'image/png') throw new Error('Не удалось получить обложку.');
+                    const blob = await response.blob();
+                    if (blob.size > 12000000 || normalize(body.value) !== snapshot || coverRevision !== revision || field('coverCrop').value !== crop) {
+                        throw new Error('Форма изменилась во время загрузки. Выберите обложку ещё раз.');
+                    }
+                    if (!previousCover) {
+                        previousCover = {files: [...input.files], alt: field('coverAlt').value, crop: field('coverCrop').value, remove: field('removeCover')?.checked};
+                    }
+                    const transfer = new DataTransfer();
+                    transfer.items.add(new File([blob], 'ai-cover.png', {type: 'image/png'}));
+                    selectingCover = true;
+                    input.files = transfer.files;
+                    input.dispatchEvent(new Event('change', {bubbles: true}));
+                    selectingCover = false;
+                    cancelCover.hidden = false;
+                    if (field('removeCover')) field('removeCover').checked = false;
+                    field('coverAlt').value = item.alt || '';
+                    field('coverAlt').dispatchEvent(new Event('input', {bubbles: true}));
+                    document.getElementById('post-tab-cover').click();
+                    field('coverAlt').focus();
+                }));
+            }
+            attempts.append(card);
+        });
+    };
+
+    const display = async (item) => {
+        current = item;
+        reconcile(item);
+        history.set(item.operation_id, {...history.get(item.operation_id), ...item});
+        storeKey('selected', item.preparation_id);
+        renderHistory();
+        status.textContent = `Подготовка статьи · ${failureLabel(item)}`;
+        result.hidden = item.status !== 'ready';
+        if (item.status === 'ready' && displayed !== item.preparation_id) {
+            displayed = item.preparation_id;
+            fields.forEach(row => row.querySelector('[data-ai-value]').value = item.result[row.dataset.key]);
+            plot.value = item.result.image_plot;
+        }
+        syncCurrentFields();
+        renderAttempts();
+        renderPending();
+        await checkBody();
+    };
+
+    const loadHistory = async () => {
+        const response = await request(base);
+        history.clear();
+        response.items.forEach(item => history.set(item.operation_id, item));
+        const digest = await hash(normalize(body.value));
+        const available = response.items.filter(item => item.preparation_id);
+        const selected = available.find(item => item.preparation_id === (current?.preparation_id || readKey('selected')))
+            || available.find(item => item.body_hash === digest) || available[0];
+        renderHistory();
+        renderPending();
+        if (selected) await display(await request(taskUrl(selected.preparation_id)));
+        else {
+            current = null;
+            result.hidden = true;
+            matching = false;
+            bodyMatching = false;
+            displayed = null;
+            status.textContent = 'Отправьте текст статьи для подготовки предложений.';
+            renderHistory();
+            renderPending();
+        }
+        loaded = true;
+    };
+    const reload = async () => {
+        if (current) await display(await request(taskUrl(current.preparation_id)));
+        else await loadHistory();
+    };
+
+    const schedule = () => {
+        clearTimeout(timer);
+        if (hasWork()) {
+            timer = setTimeout(() => run(reload, true), interval);
+            interval = Math.min(interval * 2, 15000);
+        }
+    };
+    const run = async (operation, polling = false) => {
+        if (busy) return;
+        clearTimeout(timer);
+        busy = true;
+        updateButtons();
+        setError('');
+        let success = false;
+        try {
+            await operation();
+            success = true;
+        } catch (failure) {
+            setError(failure instanceof Error ? failure.message : 'Нет связи с сервисом.');
+        } finally {
+            busy = false;
+            updateButtons();
+            if (success) {
+                if (!polling) interval = 2000;
+                schedule();
+            }
+        }
+    };
+
+    const apply = async (rows) => {
+        if (!(await checkBody()) || busy) return;
+        for (const row of rows) {
+            const target = field(row.dataset.aiField);
+            const value = row.querySelector('[data-ai-value]').value.trim();
+            if (!target || target.disabled || !value || (row.dataset.aiField === 'slug' && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value))) {
+                setError('Проверьте значения предложений. Адрес должен содержать латиницу, цифры и дефисы.');
+                return;
+            }
+        }
+        rows.forEach(row => {
+            const target = field(row.dataset.aiField);
+            target.value = row.querySelector('[data-ai-value]').value.trim();
+            target.dispatchEvent(new Event('input', {bubbles: true}));
+            target.dispatchEvent(new Event('change', {bubbles: true}));
+        });
+        syncCurrentFields();
+        setError('');
+    };
+
+    cancelCover.querySelector('button').addEventListener('click', () => {
+        if (!previousCover) return;
+        const saved = previousCover;
+        const transfer = new DataTransfer();
+        saved.files.forEach(file => transfer.items.add(file));
+        coverInput.files = transfer.files;
+        coverInput.dispatchEvent(new CustomEvent('change', {bubbles: true, detail: {crop: saved.crop}}));
+        field('coverAlt').value = saved.alt;
+        field('coverAlt').dispatchEvent(new Event('input', {bubbles: true}));
+        if (field('removeCover')) field('removeCover').checked = saved.remove;
+    });
+
+    prepare.addEventListener('click', () => run(async () => {
+        const text = normalize(body.value);
+        if (!text.trim() || [...text].length > 100000) throw new Error('Введите текст статьи до 100 000 символов.');
+        if (current?.status === 'outcome_unknown' && !confirm('Исход предыдущего запроса неизвестен. Новый запуск может привести к повторной оплате. Продолжить?')) return;
+        await display(await submit(base, snapshot()));
+    }));
+    generate.addEventListener('click', () => run(async () => {
+        const text = normalize(body.value);
+        const description = plot.value.trim();
+        if (await hash(text) !== current.body_hash || normalize(body.value) !== text) throw new Error('Текст изменился. Подготовьте статью заново.');
+        if (!description || [...description].length > 2000) throw new Error('Описание сюжета должно содержать до 2000 символов.');
+        if (current.generations.some(item => item.status === 'outcome_unknown') && !confirm('Исход предыдущей генерации неизвестен. Новый запуск может привести к повторной оплате. Продолжить?')) return;
+        const attempt = await submit(`${taskUrl(current.preparation_id)}/covers`, {...snapshot(), image_plot: description});
+        const list = current.generations.filter(item => item.generation_id !== attempt.generation_id);
+        await display({...current, generations: [...list, attempt]});
+    }));
+    refresh.addEventListener('click', () => run(loadHistory));
+    select.addEventListener('change', () => run(async () => display(await request(taskUrl(select.value)))));
+    fields.forEach(row => row.querySelector('button').addEventListener('click', () => apply([row])));
+    applyAll.addEventListener('click', () => apply(fields));
+    body.addEventListener('input', checkBody);
+    fields.forEach(row => field(row.dataset.aiField).addEventListener('input', () => { syncCurrentFields(); updateButtons(); }));
+    field('rubric').addEventListener('change', updateButtons);
+    // Keyboard selection of the existing tab also starts history loading.
+    new MutationObserver(() => {
+        if (tab.getAttribute('aria-selected') === 'true' && !loaded && !busy) run(loadHistory);
+    }).observe(tab, {attributes: true, attributeFilter: ['aria-selected']});
+    open.hidden = false;
+    open.querySelector('button').addEventListener('click', () => {
+        tab.click();
+        prepare.focus();
+    });
+    panel.hidden = false;
+    updateButtons();
 })();

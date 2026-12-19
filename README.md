@@ -130,6 +130,12 @@ Production-окружение описано в `docker-compose.prod.yml`. Дл�
 `VF_SITE_APP_SECRET`, `VF_SITE_DB_PASSWORD` и `VF_ADMIN_PASSWORD_HASH`; PHP-образы публикуются workflow
 `.github/workflows/deploy-vashfindir.yml`.
 
+Для ИИ-помощника в редакторе статей требуется GitHub Secret `VF_POST_AI_API_TOKEN`
+с токеном editorial API платформы и GitHub Variable `VF_POST_AI_API_URL`
+(по умолчанию `https://mybots.vashfindir.ru`). Workflow передаёт их через SSH в
+production Compose. При пустом токене ИИ-помощник отключён. После настройки
+доступа переменные вступают в силу при следующем деплое сайта.
+
 В релизном запуске CI после smoke-тестов сохраняет оба проверенных образа
 в артефакт `php-<SHA>` на сутки. После всех проверок deploy скачивает
 архив из того же запуска, сверяет SHA-256 и публикует эти образы в GHCR.
