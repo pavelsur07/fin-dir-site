@@ -1,4 +1,4 @@
-{% set vf_asset_version = '1491b4d4858b' %}
+{% set vf_asset_version = '232f5c8f4c84' %}
 <!doctype html>
 {# Отступ якорей под липкой шапкой задаёт scroll-mt-sticky на самих целях (H2 статьи, разделы политики): 88 < 1024, 96 с lg. #}
 <html lang="ru">
@@ -67,9 +67,11 @@
     <a class="fixed top-2 left-2 z-50 -translate-y-24 rounded-sm bg-white px-4 py-2 focus:translate-y-0" href="#main-content">Перейти к содержанию</a>
 
     {% set active_key %}{% block active_navigation %}{% endblock %}{% endset %}
+    {% set phone = vf_contacts.phone.value|default(null) and vf_contacts.phone.href|default(null) ? vf_contacts.phone : null %}
+    {% set account = {label: 'Личный кабинет', href: 'https://app.vashfindir.ru/'} %}
     {% block navigation %}
         {# consult -- карточка разбора в меню «Услуги» и кнопка внизу мобильной панели: окно записи, без окна -- форма на главной.
-           phone не передаётся: телефона для связи нет, часов работы в конфигурации нет. #}
+           Телефон из общей конфигурации показываем только при наличии номера и ссылки. Кабинет доступен в панели и подвале. #}
         {% include 'website/components/_navbar.html.twig' with {
             brand: 'Ваш Финдир',
             brand_href: path('home'),
@@ -85,7 +87,9 @@
                 {key: 'partners', label: 'Партнёрам', href: '/partners'},
                 {key: 'about', label: 'О Компании', href: '/about'},
             ],
-            cta: {label: 'Личный кабинет', href: 'https://app.vashfindir.ru/'},
+            cta: account,
+            mobile_cta_only: true,
+            phone: phone,
             consult: {title: 'Не знаете, что выбрать?', text: 'Бесплатный разбор ваших цифр за ' ~ vf_review_duration, label: 'Записаться', mobile_label: 'Записаться на разбор', href: path('home') ~ '#lead-form'},
             active_key: active_key|trim,
             current_path: app.request.pathinfo,
@@ -108,10 +112,10 @@
             socials: [
                 {label: 'Telegram', href: 'https://t.me/vashfindir'},
             ],
-            contacts: [
+            contacts: (phone ? [phone] : [])|merge([
                 {label: 'Email', href: 'mailto:hello@vashfindir.ru', value: 'hello@vashfindir.ru'},
                 {label: 'Telegram', href: 'https://t.me/vashfindir', value: 'Написать в Telegram', external: true},
-            ],
+            ]),
             menu: [
                 {title: 'Услуги', items: [
                     {label: 'Финдир на аутсорсинге', href: path('service_financial_director')},
@@ -125,6 +129,7 @@
                     {label: 'Кейсы', href: '/cases'},
                     {label: 'Газета', href: path('gazeta_index')},
                     {label: 'Партнёрам', href: '/partners'},
+                    account,
                 ]},
             ],
             documents: [

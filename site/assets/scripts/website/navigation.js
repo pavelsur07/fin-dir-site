@@ -813,6 +813,13 @@
     };
 
     const initialize = () => {
+        document.querySelectorAll('a[href^="tel:"]').forEach((link) => {
+            link.addEventListener('click', () => {
+                if (window.VF_CONSENT?.accepted()) {
+                    trackGoal('phone_click');
+                }
+            });
+        });
         initializeMenu();
         initializeDisclosures();
         initializeStickyHeader();

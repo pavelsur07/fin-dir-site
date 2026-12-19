@@ -198,6 +198,19 @@ final class WebsiteFoundationTest extends WebTestCase
         }
     }
 
+    public function testMissingPhoneHidesAllCallLinks(): void
+    {
+        $client = static::createClient();
+        self::getContainer()->get(Environment::class)->addGlobal('vf_contacts', ['phone' => null]);
+        $client->request('GET', '/services');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('a[href^="tel:"]');
+        self::assertSelectorNotExists('[data-vf-desktop-navigation] a[href="https://app.vashfindir.ru/"]');
+        self::assertSelectorExists('[data-vf-menu-panel] a[href="https://app.vashfindir.ru/"]');
+        self::assertSelectorExists('footer a[href="https://app.vashfindir.ru/"]');
+    }
+
     public function testNavigationContainsRequestedItemsAndAccountCta(): void
     {
         $client = static::createClient();
@@ -211,11 +224,19 @@ final class WebsiteFoundationTest extends WebTestCase
                 $crawler->filter($menu.' > ul > li > a, '.$menu.' > ul > li > button')->each(static fn ($link): string => trim($link->text())),
             );
         }
-        // «Личный кабинет»: в десктопной шапке и в закреплённом низу мобильной панели.
-        foreach (['[data-vf-desktop-navigation]', '[data-vf-menu-panel]'] as $area) {
-            self::assertSelectorTextContains($area.' a[href="https://app.vashfindir.ru/"]', 'Личный кабинет');
-            self::assertSelectorCount(1, $area.' a[href="https://app.vashfindir.ru/"][data-vf-component="button"]');
+        $account = 'a[href="https://app.vashfindir.ru/"]';
+        self::assertSelectorNotExists('[data-vf-desktop-navigation] '.$account);
+        self::assertSelectorTextNotContains('[data-vf-desktop-navigation]', 'Личный кабинет');
+        self::assertSelectorTextContains('[data-vf-menu-panel] '.$account.'[data-vf-component="button"]', 'Личный кабинет');
+        self::assertSelectorTextContains('footer '.$account, 'Личный кабинет');
+
+        $phone = 'a[href="tel:+70000000000"]';
+        foreach (['[data-vf-desktop-navigation]', '[data-vf-menu-panel]', 'footer'] as $area) {
+            self::assertSelectorCount(1, $area.' '.$phone);
+            self::assertSelectorTextContains($area.' '.$phone, '+7 (000) 000-00-00');
+            self::assertSelectorTextContains($area.' '.$phone, 'Пн–Пт 9:00–18:00 МСК');
         }
+        self::assertSelectorExists('header > nav > '.$phone.'[aria-label="Позвонить: +7 (000) 000-00-00"]');
         self::assertStringNotContainsString('Записаться на встречу', $crawler->filter('header')->text());
     }
 
@@ -254,8 +275,6 @@ final class WebsiteFoundationTest extends WebTestCase
         // Пункты верхнего уровня; ссылка «Все услуги и цены» в панели «Услуги» -- синяя по макету.
         self::assertSelectorNotExists('[data-vf-desktop-navigation] > ul > li > a.text-accent, [data-vf-mobile-navigation] > ul > li > a.text-accent');
         self::assertSelectorNotExists('[data-vf-desktop-navigation] > ul > li > a[class*="hover:text-accent"], [data-vf-mobile-navigation] > ul > li > a[class*="hover:text-accent"]');
-        // Кнопка шапки использует общую высоту 44px и радиус 10px.
-        self::assertSelectorExists('[data-vf-desktop-navigation] [data-vf-component="button"].min-h-11.rounded-md[data-vf-variant="secondary"]');
         self::assertSelectorNotExists('header [data-vf-component="button"].bg-red-600');
 
         $client->request('GET', '/gazeta/marketpleys-ili-internet-magazin');

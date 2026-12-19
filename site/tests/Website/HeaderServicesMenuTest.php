@@ -80,6 +80,8 @@ final class HeaderServicesMenuTest extends WebTestCase
         $client->request('GET', '/');
 
         self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('header a[href^="tel:"]');
+        self::assertSelectorTextContains('[data-vf-desktop-navigation] a[href="https://app.vashfindir.ru/"][data-vf-component="button"]', 'Личный кабинет');
         self::assertSelectorNotExists('header [data-vf-disclosure]');
         self::assertSelectorNotExists('header [data-vf-lead-modal-open]');
         self::assertSelectorTextNotContains('header', 'Услуги');

@@ -15,7 +15,7 @@
             <div class="flex flex-col items-start gap-3">
                 <h2 class="font-display font-extrabold type-t6 text-fg">Связаться</h2>
                 {% for contact in contacts %}
-                    <a class="type-t6 text-fg-secondary underline-offset-4 hover:text-fg hover:underline focus-visible:shadow-focus" href="{{ contact.href }}"{% if contact.external|default(false) %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ contact.value }}</a>
+                    <a class="type-t6 text-fg-secondary underline-offset-4 hover:text-fg hover:underline focus-visible:shadow-focus" href="{{ contact.href }}"{% if contact.external|default(false) %} target="_blank" rel="noopener noreferrer"{% endif %}>{{ contact.value }}{% if contact.hours|default(null) %}<span class="block type-t7">{{ contact.hours }}</span>{% endif %}</a>
                 {% endfor %}
             </div>
         </div>
