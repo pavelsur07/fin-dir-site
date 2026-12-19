@@ -38,16 +38,20 @@ jobs:
             - name: Checkout
               uses: actions/checkout@v5
 
+            - uses: actions/download-artifact@v8
+              with:
+                  name: php-${{ github.sha }}
+                  path: ${{ runner.temp }}
+            - name: Load verified PHP images
+              env:
+                  IMAGES_SHA256: ${{ needs.ci.outputs.images_sha256 }}
+              run: |
+                  cd "$RUNNER_TEMP"
+                  echo "$IMAGES_SHA256  php.tar" | sha256sum --check --strict
+                  docker load -i php.tar
+
             - name: Login to GHCR
               run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ${{ env.REGISTRY }} -u "${{ github.actor }}" --password-stdin
-
-            - name: Build and verify production images
-              env:
-                  PHP_FPM_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_PHP_FPM }}:${{ env.IMAGE_TAG }}
-                  PHP_CLI_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_PHP_CLI }}:${{ env.IMAGE_TAG }}
-              run: |
-                  make php-production-build
-                  make php-production-smoke
 
             - name: Push verified PHP images
               run: |

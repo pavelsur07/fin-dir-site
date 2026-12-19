@@ -36,6 +36,16 @@ build:
 rebuild:
 	$(DC) build --no-cache site-php-cli site-php-fpm
 
+# BuildKit в GitHub Actions. У каждого runtime свой кеш промежуточных слоёв.
+gha_from = type=gha,version=2,scope=vf-$(1)
+gha_to = $(call gha_from,$(1)),mode=max,ignore-error=true
+
+.PHONY: ci-build
+ci-build:
+	docker buildx bake -f docker-compose.yml --load \
+		$(foreach image,site-php-cli site-php-fpm,--set $(image).cache-from=$(call gha_from,$(image)) --set $(image).cache-to=$(call gha_to,$(image))) \
+		site-php-cli site-php-fpm
+
 # Composer install внутри dev CLI
 install:
 	$(CLI) composer install
@@ -234,9 +244,15 @@ php-runtime-check:
 	docker run --rm $(PHP_DEV_FPM_IMAGE) sh -ec 'php-fpm -v | grep -F "PHP 8.4.27 (fpm-fcgi)"; php-fpm -t'
 	$(CLI) composer check-platform-reqs
 
+# Локально и в Identity CI сохраняется обычная сборка без GitHub cache.
+prod_build = docker build
+ifeq ($(PHP_GHA_CACHE),1)
+prod_build = docker buildx build --load --cache-from $(call gha_from,prod-$(1)) --cache-to $(call gha_to,prod-$(1))
+endif
+
 php-production-build:
-	docker build --pull -f site/docker/production/php-fpm/Dockerfile -t $(PHP_FPM_IMAGE) site
-	docker build --pull -f site/docker/production/php-cli/Dockerfile -t $(PHP_CLI_IMAGE) site
+	$(call prod_build,php-fpm) --pull -f site/docker/production/php-fpm/Dockerfile -t $(PHP_FPM_IMAGE) site
+	$(call prod_build,php-cli) --pull -f site/docker/production/php-cli/Dockerfile -t $(PHP_CLI_IMAGE) site
 
 php-production-check:
 	docker run --rm $(PHP_RUNTIME) $(PHP_FPM_IMAGE) php /check-php-runtime.php
