@@ -5,6 +5,16 @@ name: CI
 on:
     pull_request:
     workflow_call:
+        outputs:
+            images_sha256:
+                value: ${{ jobs.production-images.outputs.images_sha256 }}
+
+permissions:
+    contents: read
+
+concurrency:
+    group: site-ci-${{ github.event.pull_request.number || github.run_id }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
     checks:
@@ -12,15 +22,25 @@ jobs:
         # Use the same digest-pinned PHP as development and production. Runner
         # package installers may silently select a newer patch than requested.
         env:
-            PHP_CI_CLI: docker compose --profile cli run --rm --user 0:0 -e COMPOSER_ALLOW_SUPERUSER=1 site-php-cli
+            PHP_CI_CLI: docker compose --profile cli run --rm --user 0:0 -e COMPOSER_ALLOW_SUPERUSER=1 -v ${{ github.workspace }}/.composer-cache:/composer-cache -e COMPOSER_CACHE_DIR=/composer-cache site-php-cli
             PHP_CI_TEST_CLI: docker compose --profile cli run --rm --user 0:0 -v ${{ github.workspace }}/SITE_RULES.md:/workspace/SITE_RULES.md:ro -v ${{ github.workspace }}/scripts:/workspace/scripts:ro site-php-cli
 
         steps:
             - name: Checkout
               uses: actions/checkout@v5
 
+            # JS actions получают временные переменные кеша BuildKit без экспорта в другие шаги.
+            - uses: docker/setup-buildx-action@v4
             - name: Build pinned PHP runtime
-              run: make build
+              uses: actions/github-script@v8
+              with:
+                  script: await exec.exec('make', ['ci-build'])
+
+            - uses: actions/cache@v5
+              with:
+                  path: .composer-cache
+                  key: composer-${{ runner.os }}-${{ hashFiles('site/composer.lock') }}
+                  restore-keys: composer-${{ runner.os }}-
 
             - name: Install locked dependencies
               run: make install CLI="$PHP_CI_CLI"
@@ -58,11 +78,34 @@ jobs:
 
     production-images:
         runs-on: ubuntu-24.04
+        outputs:
+            images_sha256: ${{ steps.bundle.outputs.sha256 }}
+        env:
+            PHP_FPM_IMAGE: ghcr.io/${{ github.repository_owner }}/vashfindir-site-php-fpm:sha-${{ github.sha }}
+            PHP_CLI_IMAGE: ghcr.io/${{ github.repository_owner }}/vashfindir-site-php-cli:sha-${{ github.sha }}
         steps:
             - uses: actions/checkout@v5
             - name: Check database backup and restore
               run: make site-database-backup-check
+            - uses: docker/setup-buildx-action@v4
             - name: Build production artifacts
-              run: make php-production-build
+              uses: actions/github-script@v8
+              with:
+                  script: await exec.exec('make', ['php-production-build', 'PHP_GHA_CACHE=1'])
             - name: Check production runtime and HTTP authentication
               run: make php-production-smoke
+            - name: Export verified release images
+              if: github.event_name != 'pull_request'
+              id: bundle
+              run: |
+                  docker save -o "$RUNNER_TEMP/php.tar" "$PHP_FPM_IMAGE" "$PHP_CLI_IMAGE"
+                  echo "sha256=$(sha256sum "$RUNNER_TEMP/php.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+            - uses: actions/upload-artifact@v7
+              if: github.event_name != 'pull_request'
+              with:
+                  name: php-${{ github.sha }}
+                  path: ${{ runner.temp }}/php.tar
+                  compression-level: 1
+                  retention-days: 1
+                  overwrite: true
+                  if-no-files-found: error
