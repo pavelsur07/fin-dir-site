@@ -14,7 +14,6 @@ final class FinancialModelServicePageTest extends WebTestCase
     /** @return iterable<string, array{string, string}> */
     public static function stubPages(): iterable
     {
-        yield 'accounting' => ['/services/buhgalterskie-uslugi', 'Бухгалтерские услуги'];
         yield 'financial accounting' => ['/services/finansovyy-uchet', 'Сервис финансового учета'];
     }
 

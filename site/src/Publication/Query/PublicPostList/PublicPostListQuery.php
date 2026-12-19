@@ -63,6 +63,20 @@ final class PublicPostListQuery
         return $items;
     }
 
+    /** @return list<PublicPostListItem> */
+    public function latestAccountingArticles(): array
+    {
+        /** @var list<PublicPostListItem> $items */
+        $items = $this->published()
+            ->andWhere('p.rubric IN (:rubrics)')
+            ->setParameter('rubrics', [PostRubric::TAXES->value, PostRubric::REPORTING->value])
+            ->setMaxResults(3)
+            ->getQuery()
+            ->getResult();
+
+        return $items;
+    }
+
     private function published(): QueryBuilder
     {
         return $this->entityManager->createQueryBuilder()
