@@ -10,6 +10,7 @@ use App\Publication\Exception\PostSlugAlreadyTaken;
 use App\Publication\Exception\PostWasModified;
 use App\Publication\Repository\PostRepository;
 use App\Publication\ValueObject\PostCover;
+use App\Publication\ValueObject\PostCoverCrop;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
@@ -35,7 +36,7 @@ final class PostEditor
 
         // Файл пишется до flush: иначе в базе на мгновение окажется ссылка на несуществующий файл.
         // Если сохранение не удалось, новый файл убираем -- ссылки на него нет.
-        $uploaded = null === $input->coverUpload ? null : $this->covers->store($input->coverUpload);
+        $uploaded = null === $input->coverUpload ? null : $this->covers->store($input->coverUpload, new PostCoverCrop($input->coverCrop));
 
         try {
             // Версия, с которой открыли форму, против текущей в базе. Без неё

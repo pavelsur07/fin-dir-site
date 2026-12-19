@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Publication\Form;
 
 use App\Publication\DTO\PostInput;
+use App\Publication\ValueObject\PostCoverCrop;
 use App\Publication\ValueObject\PostRubric;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\CallbackTransformer;
@@ -62,8 +63,12 @@ final class PostType extends AbstractType
             ->add('coverUpload', FileType::class, [
                 'label' => $options['has_cover'] ? 'Заменить обложку' : 'Обложка',
                 'required' => false,
-                'attr' => ['accept' => 'image/png'],
-                'help' => 'PNG ровно 1200 × 675 px, до 2 МБ. Тяжёлый файл сожмите через TinyPNG или Squoosh. Если форма вернулась с ошибкой, файл нужно выбрать заново.',
+                'attr' => ['accept' => 'image/jpeg,image/png,image/webp'],
+                'help' => 'JPEG, PNG или WebP до 12 МБ и 16 Мп. Кадр — не меньше 1200 × 675 px. Фото будет обрезано и сжато при сохранении. При ошибке формы выберите файл заново.',
+            ])
+            ->add('coverCrop', HiddenType::class, [
+                'empty_data' => PostCoverCrop::CENTER,
+                'error_bubbling' => false,
             ])
             ->add('coverAlt', TextType::class, [
                 'label' => 'Описание обложки (alt)',

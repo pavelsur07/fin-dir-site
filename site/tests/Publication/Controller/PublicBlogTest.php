@@ -375,6 +375,21 @@ final class PublicBlogTest extends WebTestCase
         self::assertNotContains('https://vashfindir.ru/gazeta/post-1', $urls);
     }
 
+    public function testResponsiveCoverAndSocialPreview(): void
+    {
+        $file = str_repeat('b', 32).'.webp';
+        $base = '/uploads/posts/'.str_repeat('b', 32);
+        $this->resetPosts(PostBuilder::aPost()->withSlug('responsive-cover')->withCover($file, 'Иллюстрация')->published('2026-02-02')->build());
+        $this->client->request('GET', '/gazeta');
+        self::assertSelectorExists('img[src="'.$base.'.webp"][srcset][sizes]');
+        $crawler = $this->client->request('GET', '/gazeta/responsive-cover');
+        $image = $crawler->filter('article header img[data-vf-post-cover]');
+        self::assertSame($base.'-480.webp 480w, '.$base.'-800.webp 800w, '.$base.'.webp 1200w', $image->attr('srcset'));
+        self::assertSame('Иллюстрация', $image->attr('alt'));
+        self::assertSelectorExists('meta[property="og:image"][content$="'.$base.'-social.jpg"]');
+        self::assertSelectorExists('meta[name="twitter:image"][content$="'.$base.'-social.jpg"]');
+    }
+
     public function testCoverOrFixedPlaceholderInListAndArticle(): void
     {
         $file = str_repeat('b', 32).'.png';

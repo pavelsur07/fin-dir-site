@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Publication\Controller\Admin;
 
 use App\Publication\DTO\PostInput;
+use App\Publication\Exception\PostCoverInvalid;
 use App\Publication\Exception\PostSlugAlreadyTaken;
 use App\Publication\Form\PostType;
 use App\Publication\Service\PostCreator;
@@ -31,6 +32,8 @@ final class PostCreateController extends AbstractController
                 $this->addFlash('success', 'Черновик создан.');
 
                 return $this->redirectToRoute('admin_post_edit', ['id' => $id]);
+            } catch (PostCoverInvalid) {
+                $form->get('coverUpload')->addError(new FormError('Не удалось обработать фото. Проверьте файл и размер кадра (не менее 1200 × 675 px).'));
             } catch (PostSlugAlreadyTaken) {
                 // Ожидаемая ошибка ввода -- показываем у поля, а не страницей 409.
                 $form->get('slug')->addError(new FormError('Этот адрес уже занят другой статьёй.'));

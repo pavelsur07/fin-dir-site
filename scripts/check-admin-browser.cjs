@@ -2,6 +2,7 @@
 // Не отправляет формы и не обращается к production. Запуск: make admin-browser-check.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
+const {crc32} = require('node:zlib');
 const {chromium} = require('playwright');
 
 const root = '/workspace/site/var/tests/admin-browser';
@@ -163,6 +164,52 @@ async function checkMenu(page, name) {
                     assert.equal(await page.locator('#post-tab-seo').getAttribute('aria-selected'), 'true');
                     assert.equal(await page.locator('#post-panel-seo').isVisible(), true);
                     assert.equal(await page.locator('#post-panel-main').isVisible(), false);
+                    await page.locator('#post-tab-cover').click();
+                    const png = await page.evaluate(() => {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = 2400;
+                        canvas.height = 1200;
+                        const context = canvas.getContext('2d');
+                        context.fillStyle = 'red';
+                        context.fillRect(0, 0, 1200, 1200);
+                        context.fillStyle = 'blue';
+                        context.fillRect(1200, 0, 1200, 1200);
+                        return canvas.toDataURL('image/png').split(',')[1];
+                    });
+                    await page.locator('input[name="post[coverUpload]"]').setInputFiles({
+                        name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+                    });
+                    await page.locator('[data-admin-cover-editor]').waitFor({state: 'visible'});
+                    await page.locator('[data-admin-cover-zoom]').press('End');
+                    await page.locator('[data-admin-cover-x]').press('End');
+                    assert.equal(await page.locator('input[name="post[coverCrop]"]').inputValue(), '100,50,100');
+                    const color = await page.locator('[data-admin-cover-canvas]').evaluate(canvas => Array.from(canvas.getContext('2d').getImageData(10, 10, 1, 1).data));
+                    assert.deepEqual(color, [0, 0, 255, 255]);
+                    await checkPage(page, 'cover editor');
+                    await checkControlScale(page, 'cover editor');
+                    await page.locator('[data-admin-cover-reset]').click();
+                    assert.equal(await page.locator('input[name="post[coverCrop]"]').inputValue(), '50,50,0');
+                    if (viewport.width === 1440) {
+                        // PNG с EXIF Orientation 6: браузер должен повернуть исходник до кадрирования.
+                        const original = Buffer.from(png, 'base64');
+                        const tiff = Buffer.from('49492a0008000000010012010300010000000600000000000000', 'hex');
+                        const exif = Buffer.concat([Buffer.from('eXIf'), tiff]);
+                        const size = Buffer.alloc(4);
+                        size.writeUInt32BE(tiff.length);
+                        const crc = Buffer.alloc(4);
+                        crc.writeUInt32BE(crc32(exif));
+                        const oriented = Buffer.concat([original.subarray(0, 33), size, exif, crc, original.subarray(33)]);
+                        await page.locator('input[name="post[coverUpload]"]').setInputFiles({
+                            name: 'oriented.png', mimeType: 'image/png', buffer: oriented,
+                        });
+                        await page.locator('[data-admin-cover-editor]').waitFor({state: 'visible'});
+                        assert.match(await page.locator('[data-admin-cover-message]').textContent(), /1200 × 2400 px/);
+                        await page.locator('[data-admin-cover-y]').press('End');
+                        const orientedColor = await page.locator('[data-admin-cover-canvas]').evaluate(canvas => Array.from(canvas.getContext('2d').getImageData(10, 10, 1, 1).data));
+                        assert.deepEqual(orientedColor, [0, 0, 255, 255]);
+                    }
+                    // Сбросить предупреждение редактора перед переходом к следующему fixture без отправки формы.
+                    await page.locator('form[data-admin-post-form]').dispatchEvent('submit');
                 }
                 if (name === 'dashboard' && viewport.height === 320) {
                     const navigation = page.locator('[data-admin-mobile-menu]');

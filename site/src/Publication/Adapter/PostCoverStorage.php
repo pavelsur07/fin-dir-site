@@ -5,46 +5,70 @@ declare(strict_types=1);
 namespace App\Publication\Adapter;
 
 use App\Publication\ValueObject\PostCover;
+use App\Publication\ValueObject\PostCoverCrop;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\File\File;
 
-/**
- * Файлы обложек в public/uploads/posts: nginx раздаёт их как статику.
- * Имя каждый раз новое -- файл можно кешировать навсегда, а чужой не перезаписать.
- */
+/** Файлы обложек в public/uploads/posts: nginx раздаёт их как статику. */
 final class PostCoverStorage
 {
     public function __construct(
         #[Autowire('%vf.post_cover.dir%')] private readonly string $directory,
+        private readonly PostCoverNormalizer $normalizer,
     ) {
     }
 
-    /**
-     * Переносит уже проверенный PNG в хранилище.
-     *
-     * @return string имя сохранённого файла
-     */
-    public function store(File $file): string
+    public function store(File $file, PostCoverCrop $crop): string
     {
-        $name = bin2hex(random_bytes(16)).'.png';
-        $file->move($this->directory, $name);
+        $variants = $this->normalizer->normalize($file, $crop);
+        $name = bin2hex(random_bytes(16)).'.webp';
+        $files = PostCover::variantFiles($name);
+        if (!is_dir($this->directory) && !@mkdir($this->directory, 0755, true) && !is_dir($this->directory)) {
+            throw new \RuntimeException('Cannot create post cover directory.');
+        }
+
+        try {
+            foreach ($variants as $variant => $contents) {
+                $this->write($files[$variant], $contents);
+            }
+        } catch (\Throwable $e) {
+            $this->delete($name);
+
+            throw $e;
+        }
 
         return $name;
     }
 
-    /**
-     * Удаление не ломает сценарий: оставшийся файл -- только мусор на диске, не ошибка данных.
-     */
+    private function write(string $file, string $contents): void
+    {
+        $path = $this->directory.'/'.$file;
+        // Временное имя не соответствует whitelist Nginx. Готовый файл появляется атомарно.
+        $temporary = $path.'.tmp';
+        try {
+            if (strlen($contents) !== file_put_contents($temporary, $contents) || !rename($temporary, $path)) {
+                throw new \RuntimeException('Cannot save post cover variant.');
+            }
+        } finally {
+            if (is_file($temporary)) {
+                @unlink($temporary);
+            }
+        }
+    }
+
+    /** Удаление прежней обложки после коммита или новых вариантов после ошибки. */
     public function delete(string $file): void
     {
-        // Удаляем только имена, которые выдаёт store(): путь вроде ../ сюда не пройдёт.
         if (!PostCover::isValidFile($file)) {
             return;
         }
 
-        $path = $this->directory.'/'.$file;
-        if (is_file($path)) {
-            @unlink($path);
+        $files = str_ends_with($file, '.webp') ? PostCover::variantFiles($file) : [$file];
+        foreach ($files as $name) {
+            $path = $this->directory.'/'.$name;
+            if (is_file($path)) {
+                @unlink($path);
+            }
         }
     }
 }

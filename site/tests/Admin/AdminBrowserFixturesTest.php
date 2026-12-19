@@ -64,7 +64,9 @@ final class AdminBrowserFixturesTest extends WebTestCase
                 if (!is_dir($directory)) {
                     mkdir($directory, 0775, true);
                 }
-                file_put_contents($directory.'/'.$name.'.html', $client->getResponse()->getContent());
+                $html = $client->getResponse()->getContent();
+                self::assertIsString($html);
+                self::assertSame(strlen($html), file_put_contents($directory.'/'.$name.'.html', $html));
             }
         }
     }

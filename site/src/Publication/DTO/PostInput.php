@@ -6,6 +6,7 @@ namespace App\Publication\DTO;
 
 use App\Publication\Query\PostEditData\PostEditData;
 use App\Publication\ValueObject\PostCover;
+use App\Publication\ValueObject\PostCoverCrop;
 use App\Publication\ValueObject\PostRubric;
 use App\Publication\ValueObject\PostSlug;
 use App\Publication\ValueObject\PostTitle;
@@ -47,22 +48,28 @@ final class PostInput
     /** Рубрика из фиксированного списка; пусто -- статья без рубрики. */
     public ?PostRubric $rubric = null;
 
-    /** Новая обложка. Проверяется по содержимому файла, а не по имени и расширению. */
+    /** Новая обложка. Ограничения проверяются до декодирования. */
     #[Assert\Image(
         maxSize: PostCover::MAX_SIZE,
-        mimeTypes: ['image/png'],
-        minWidth: PostCover::WIDTH,
-        maxWidth: PostCover::WIDTH,
+        mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+        minWidth: PostCover::HEIGHT,
         minHeight: PostCover::HEIGHT,
-        maxHeight: PostCover::HEIGHT,
-        maxSizeMessage: 'Файл больше 2 МБ. Сожмите PNG через TinyPNG или Squoosh.',
-        mimeTypesMessage: 'Нужен файл PNG.',
-        minWidthMessage: 'Нужен размер 1200 × 675 px, ширина файла {{ width }} px.',
-        maxWidthMessage: 'Нужен размер 1200 × 675 px, ширина файла {{ width }} px.',
-        minHeightMessage: 'Нужен размер 1200 × 675 px, высота файла {{ height }} px.',
-        maxHeightMessage: 'Нужен размер 1200 × 675 px, высота файла {{ height }} px.',
+        maxWidth: PostCover::MAX_SIDE,
+        maxHeight: PostCover::MAX_SIDE,
+        maxPixels: PostCover::MAX_PIXELS,
+        maxSizeMessage: 'Файл больше 12 МБ.',
+        mimeTypesMessage: 'Нужен файл JPEG, PNG или WebP.',
+        minWidthMessage: 'Слишком маленькое изображение. Нужен кадр не менее 1200 × 675 px.',
+        minHeightMessage: 'Слишком маленькое изображение. Нужен кадр не менее 1200 × 675 px.',
+        maxWidthMessage: 'Изображение должно быть не шире 8192 px.',
+        maxHeightMessage: 'Изображение должно быть не выше 8192 px.',
+        maxPixelsMessage: 'Изображение должно быть не больше 16 мегапикселей.',
     )]
     public ?UploadedFile $coverUpload = null;
+
+    #[Assert\NotBlank(message: 'Выберите кадр заново.')]
+    #[Assert\Regex(pattern: PostCoverCrop::PATTERN, message: 'Некорректное положение кадра. Выберите кадр заново.')]
+    public string $coverCrop = PostCoverCrop::CENTER;
 
     #[Assert\Length(max: PostCover::ALT_MAX_LENGTH)]
     public ?string $coverAlt = null;

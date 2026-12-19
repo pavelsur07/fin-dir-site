@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Tests\Publication;
 
 /**
- * Настоящий PNG заданного размера без GD: в образе PHP расширения нет,
- * а Assert\Image проверяет файл по содержимому, поэтому подделка не годится.
+ * Настоящий PNG заданного размера без выделения памяти под растровое изображение.
+ * Подходит в том числе для проверки предельных размеров.
  */
 final class TestPng
 {
     /**
-     * @return string путь к новому временному файлу (загрузка его перемещает)
+     * @return string путь к новому временному файлу
      */
     public static function create(int $width, int $height): string
     {
