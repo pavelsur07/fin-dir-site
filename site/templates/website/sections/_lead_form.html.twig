@@ -4,7 +4,7 @@
     Вход: form ('consultation' | 'excursion' | 'diagnostics' -- ключ LeadFormCatalog), title,
     optional: id, text, badge, points [{icon, title, text}], person {name, role, quote, image, alt},
     form_title, action_label, note, variant ('panel' -- светлая панель на bg-surface; badge тогда меткой text-accent;
-    'brand' -- синяя карточка главной: текст, фото person.photo_800 на наклонной полосе, белая карточка формы; subtext -- второй абзац),
+    'brand' -- синяя карточка главной: текст, фото person.photo_800 на наклонной полосе или портрет person.image_webp, белая карточка формы; subtext -- второй абзац),
     with_task (false -- без поля «Коротко о задаче»; по умолчанию true).
     Поля формы -- components/_lead_form_body (общие с окном sections/_lead_modal); вопросы выводятся чипами из LeadFormCatalog.
     Контракт POST /lead (поля, CSRF, data-vf-* хуки) общий для всех вариантов: меняется только оформление.
@@ -45,15 +45,22 @@
                 {% if subtext|default(null) %}<p class="max-w-lead type-t5 text-cobalt-100">{{ subtext }}</p>{% endif %}
             </div>
             {% if person|default(null) %}
-                <div class="relative isolate mt-6 aspect-4/3 overflow-hidden md:mt-0 md:aspect-auto lg:col-span-3">
-                    <div class="absolute -top-1/10 -bottom-1/10 left-9/50 w-16/25 -skew-x-12 bg-cobalt-100" aria-hidden="true"></div>
-                    <picture>
-                        {% if person.photo_800|default(null) %}
-                            <source srcset="{{ person.photo_800 }}-800.avif" type="image/avif">
-                            <source srcset="{{ person.photo_800 }}-800.webp" type="image/webp">
-                        {% endif %}
-                        <img class="absolute bottom-0 left-1/2 h-11/12 w-auto max-w-none -translate-x-1/2" src="{{ person.image }}" alt="{{ person.alt }}" width="1122" height="1402" loading="lazy" decoding="async">
-                    </picture>
+                <div class="relative isolate mt-6 {{ person.image_webp|default(null) ? 'aspect-4/5' : 'aspect-4/3' }} overflow-hidden md:mt-0 md:aspect-auto lg:col-span-3">
+                    {% if person.image_webp|default(null) %}
+                        {% include 'website/components/_portrait.html.twig' with {
+                            src: person.image, webp_base: person.image_webp, alt: person.alt, sizes: '420px',
+                            class: 'absolute bottom-0 h-full w-full object-contain object-bottom',
+                        } only %}
+                    {% else %}
+                        <div class="absolute -top-1/10 -bottom-1/10 left-9/50 w-16/25 -skew-x-12 bg-cobalt-100" aria-hidden="true"></div>
+                        <picture>
+                            {% if person.photo_800|default(null) %}
+                                <source srcset="{{ person.photo_800 }}-800.avif" type="image/avif">
+                                <source srcset="{{ person.photo_800 }}-800.webp" type="image/webp">
+                            {% endif %}
+                            <img class="absolute bottom-0 left-1/2 h-11/12 w-auto max-w-none -translate-x-1/2" src="{{ person.image }}" alt="{{ person.alt }}" width="1122" height="1402" loading="lazy" decoding="async">
+                        </picture>
+                    {% endif %}
                 </div>
             {% endif %}
             <div class="flex items-center p-4 md:col-span-2 md:p-8 lg:col-span-4 lg:py-10 lg:pr-10 lg:pl-6">

@@ -45,6 +45,15 @@ final class PublicPostListQuery
         return $pager;
     }
 
+    /** @return list<PublicPostListItem> */
+    public function latest(int $limit): array
+    {
+        /** @var list<PublicPostListItem> $items */
+        $items = $this->published()->setMaxResults($limit)->getQuery()->getResult();
+
+        return $items;
+    }
+
     /**
      * Последние статьи для блока "Читайте также".
      *

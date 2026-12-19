@@ -1,18 +1,18 @@
 {# Хлебные крошки: цепочка с md, ниже md -- ссылка на родителя; BreadcrumbList JSON-LD.
-   Вход: crumbs — массив {label, url}, последний без url (текущая страница). Меньше двух пунктов -- ничего не выводит. #}
+   Вход: full — полная цепочка на всех ширинах, crumbs — массив {label, url}, последний без url (текущая страница). Меньше двух пунктов -- ничего не выводит. #}
 {% set parent = crumbs|length > 1 ? crumbs[crumbs|length - 2] : null %}
 {% if crumbs|length > 1 %}
     <nav aria-label="Хлебные крошки">
-        {% if parent %}
+        {% if parent and not full|default(false) %}
             <a class="flex min-h-control-touch w-fit items-center gap-2 rounded-xs type-t6 font-semibold text-fg focus-visible:shadow-focus md:hidden" href="{{ parent.url }}">
                 {% include 'website/components/_icon.html.twig' with {name: 'chevron-left', class: 'size-icon-sm shrink-0'} only %}
                 {{ parent.label }}
             </a>
         {% endif %}
-        <ol class="hidden flex-wrap items-center gap-x-2 gap-y-1 type-t6 font-medium md:flex">
+        <ol class="{{ full|default(false) ? 'flex' : 'hidden' }} flex-wrap items-center gap-x-2 gap-y-1 type-t6 font-medium md:flex">
             {% for crumb in crumbs %}
                 {% if loop.last %}
-                    <li class="max-w-crumb truncate text-fg" aria-current="page" title="{{ crumb.label }}">{{ crumb.label }}</li>
+                    <li class="{{ full|default(false) ? '' : 'max-w-crumb truncate' }} text-fg" aria-current="page" title="{{ crumb.label }}">{{ crumb.label }}</li>
                 {% else %}
                     <li class="flex items-center gap-2">
                         <a class="flex min-h-control-xs items-center rounded-xs text-fg-secondary hover:text-fg hover:underline focus-visible:shadow-focus" href="{{ crumb.url }}">{{ crumb.label }}</a>

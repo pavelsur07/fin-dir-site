@@ -1,0 +1,15 @@
+{# Запросы клиентов. Вход: title, rows [{quote, answer}]. #}
+<section class="website-container pt-section-start pb-4" aria-labelledby="service-problems">
+    <h2 class="mb-8 font-display type-t2-article md:type-t2" id="service-problems">{{ title }}</h2>
+    <dl class="border-b border-border">
+        {% for row in rows %}
+            <div class="grid gap-3 border-t border-border py-6 lg:grid-cols-2 lg:gap-10">
+                <dt class="font-display type-t3">{{ row.quote }}</dt>
+                <dd class="flex gap-3 type-t5 text-fg-secondary">
+                    {% include 'website/components/_icon.html.twig' with {name: 'arrow-right', class: 'mt-1 size-icon-md shrink-0 text-accent'} only %}
+                    {{ row.answer }}
+                </dd>
+            </div>
+        {% endfor %}
+    </dl>
+</section>

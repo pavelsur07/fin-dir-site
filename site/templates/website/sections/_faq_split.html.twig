@@ -4,7 +4,7 @@
     Аргументы: id (id секции, заголовок -- id ~ '-title'), title, subtitle, items [{question, answer}],
     aside {title, text, cta {label, href}}.
     До md: заголовок, список, карточка (side -- contents, порядок через order); md -- side над списком; с lg -- две колонки, side прилипает.
-    Общий sections/_faq.html.twig (страница «Финансовый директор») не меняется.
+    aside_first — карточка перед списком и на мобильном.
 #}
 <section class="bg-surface website-section" id="{{ id }}" aria-labelledby="{{ id }}-title" data-vf-section="faq-split">
     <div class="website-container grid gap-5 md:gap-10 lg:grid-cols-3 lg:gap-16">
@@ -14,7 +14,7 @@
                 {% if subtitle|default(null) %}<p class="hidden type-t4 text-fg-secondary md:block">{{ subtitle }}</p>{% endif %}
             </div>
             {% if aside|default(null) %}
-                <div class="dark order-3 flex flex-col items-start gap-3 rounded-xl bg-surface p-5 md:order-none md:p-6">
+                <div class="dark {{ aside_first|default(false) ? 'order-1' : 'order-3' }} flex flex-col items-start gap-3 rounded-xl bg-surface p-5 md:order-none md:p-6">
                     <p class="type-t4 font-semibold text-fg">{{ aside.title }}</p>
                     <p class="type-t6 text-fg-secondary">{{ aside.text }}</p>
                     {% include 'website/components/_button.html.twig' with {label: aside.cta.label, href: aside.cta.href, attrs: aside.cta.attrs|default({}), variant: 'inverse', size: 'xl', arrow: true} only %}
