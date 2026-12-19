@@ -46,19 +46,29 @@
                         </div>
                     </div>
                     <span data-ai-apply>{% include 'admin/_button.html.twig' with {label: 'Применить', type: 'button'} only %}</span>
+                    <p class="type-t6 text-success data-error:text-error" data-ai-field-feedback role="status" hidden></p>
                 </section>
             {% endif %}
         {% endfor %}
         <span data-ai-apply-all>{% include 'admin/_button.html.twig' with {label: 'Применить все поля', type: 'button'} only %}</span>
+        <p class="type-t6 text-success data-error:text-error" data-ai-all-feedback role="status" hidden></p>
         <section class="space-y-3 rounded-md border border-border-subtle p-4">
             <h3 class="type-t3">Сюжет обложки</h3>
             <label for="ai-plot" class="mb-1 block type-t6 text-fg-secondary">Описание для генерации</label>
             <textarea id="ai-plot" class="admin-field w-full" rows="6" maxlength="2000" data-ai-plot></textarea>
             <p class="type-t6 text-fg-secondary">Проверьте сюжет перед запуском. Каждый новый вариант обложки создаётся отдельным запросом.</p>
-            <span data-ai-generate>{% include 'admin/_button.html.twig' with {label: 'Сгенерировать обложку', type: 'button', variant: 'primary'} only %}</span>
+            <div class="flex flex-wrap items-center gap-2">
+                <span data-ai-generate>{% include 'admin/_button.html.twig' with {label: 'Сгенерировать обложку', type: 'button', variant: 'primary'} only %}</span>
+                <span data-ai-cover-refresh hidden>{% include 'admin/_button.html.twig' with {label: 'Обновить статус обложки', type: 'button'} only %}</span>
+            </div>
+            <div class="space-y-2 rounded-md border border-border-subtle bg-surface-muted p-3">
+                <p class="type-t6 font-semibold" data-ai-cover-status role="status">Обложка ещё не заказана.</p>
+                <p class="type-t6 text-error" data-ai-cover-error role="alert" hidden></p>
+                <a class="admin-link" href="#ai-cover-attempts" data-ai-cover-view hidden>Посмотреть варианты обложки</a>
+            </div>
         </section>
     </div>
-    <div class="space-y-4" data-ai-attempts></div>
+    <div id="ai-cover-attempts" class="space-y-4" data-ai-attempts></div>
         <template data-ai-attempt-template>
             <section class="space-y-2 rounded-md border border-border-subtle p-3">
                 <h4 class="type-t6 font-semibold" data-ai-attempt-status></h4>
