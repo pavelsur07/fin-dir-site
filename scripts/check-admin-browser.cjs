@@ -225,12 +225,22 @@ async function checkPostAssistant(page, viewport, scale = 1) {
     await body.fill('Изменённый текст');
     await page.locator('#post-tab-ai').click();
     assert.equal(await page.locator('[data-ai-generate] button').isDisabled(), true);
+    await titleRow.locator('[data-ai-value]').fill('Заголовок после изменения текста');
+    await titleRow.locator('button').click();
+    assert.equal(await title.inputValue(), 'Заголовок после изменения текста');
     await page.locator('#post-tab-body').click();
     await body.fill(text);
     await page.locator('#post-tab-ai').click();
     await page.locator('[data-ai-plot]').fill('Сюжет, исправленный редактором');
 
     if (viewport.width === 1440) {
+        // Эмулируем повторное открытие статьи после сохранения заголовка.
+        await page.locator('input[name="post[version]"]').evaluate(input => { input.value = '2'; });
+        await page.locator('[data-ai-refresh] button').click();
+        await page.locator('[data-ai-stale]').filter({hasText: 'Версия статьи изменилась после подготовки'}).waitFor();
+        await titleRow.locator('[data-ai-value]').fill('Заголовок после сохранения');
+        await titleRow.locator('button').click();
+        assert.equal(await title.inputValue(), 'Заголовок после сохранения');
         const generate = page.locator('[data-ai-generate] button');
         await generate.click();
         await page.locator('[data-ai-cover-error]').waitFor({state: 'visible'});
@@ -256,6 +266,9 @@ async function checkPostAssistant(page, viewport, scale = 1) {
         await page.locator('[data-ai-cover-status]').getByText('Обложка готова. Выберите вариант ниже, затем сохраните статью.').waitFor();
         assert.equal(commands.length, 3);
         assert.notEqual(commands[1].data.get('key'), commands[2].data.get('key'));
+        assert.equal(commands[1].data.get('version'), '2');
+        assert.equal(commands[2].data.get('version'), '2');
+        page.once('dialog', dialog => dialog.accept());
         await page.locator('[data-ai-attempt-id="1"] [data-ai-use-cover] button').click();
         await page.locator('[data-admin-cover-editor]').waitFor({state: 'visible'});
         assert.equal(await page.locator('#post-panel-cover').isVisible(), true);
@@ -263,6 +276,7 @@ async function checkPostAssistant(page, viewport, scale = 1) {
         const color = await page.locator('[data-admin-cover-canvas]').evaluate(canvas => Array.from(canvas.getContext('2d').getImageData(10, 10, 1, 1).data));
         assert.deepEqual(color, [255, 0, 0, 255]);
         await page.locator('#post-tab-ai').click();
+        page.once('dialog', dialog => dialog.accept());
         await page.locator('[data-ai-attempt-id="2"] [data-ai-use-cover] button').click();
         await page.waitForFunction(() => {
             const canvas = document.querySelector('[data-admin-cover-canvas]');
@@ -291,6 +305,14 @@ async function checkPostAssistant(page, viewport, scale = 1) {
             {width: 375, height: 320},
         ]) {
             const context = await browser.newContext({viewport});
+            if (viewport.width === 1440) {
+                // Older WebViews may lack these methods even when Web Crypto is available.
+                await context.addInitScript(() => {
+                    delete Array.prototype.at;
+                    delete Array.prototype.findLast;
+                    Object.defineProperty(Crypto.prototype, 'randomUUID', {value: undefined, configurable: true});
+                });
+            }
             const page = await context.newPage();
             const errors = [];
             page.on('pageerror', error => errors.push(error.message));

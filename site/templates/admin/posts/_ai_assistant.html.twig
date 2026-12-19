@@ -19,7 +19,7 @@
         </div>
     </template>
     <div class="space-y-4" data-ai-result hidden>
-        <p class="type-t6 font-semibold text-error" data-ai-stale hidden>Текст или версия статьи изменились. Проверьте прежние результаты перед применением и подготовьте актуальный текст для новой генерации.</p>
+        <p class="type-t6 font-semibold text-error" data-ai-stale role="status" hidden></p>
         <p class="type-t6 text-fg-secondary" data-ai-context-changed hidden>Заголовок или рубрика отличаются от снимка подготовки. Проверьте актуальность предложений.</p>
         <h3 class="type-t3">Предложения для статьи</h3>
         {% set fields = [
@@ -60,6 +60,7 @@
             <div class="flex flex-wrap items-center gap-2">
                 <span data-ai-generate>{% include 'admin/_button.html.twig' with {label: 'Сгенерировать обложку', type: 'button', variant: 'primary'} only %}</span>
                 <span data-ai-cover-refresh hidden>{% include 'admin/_button.html.twig' with {label: 'Обновить статус обложки', type: 'button'} only %}</span>
+                <span data-ai-cover-prepare hidden>{% include 'admin/_button.html.twig' with {label: 'Подготовить актуальный текст с ИИ', type: 'button'} only %}</span>
             </div>
             <div class="space-y-2 rounded-md border border-border-subtle bg-surface-muted p-3">
                 <p class="type-t6 font-semibold" data-ai-cover-status role="status">Обложка ещё не заказана.</p>
