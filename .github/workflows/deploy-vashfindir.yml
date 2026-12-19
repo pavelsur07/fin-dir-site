@@ -216,10 +216,12 @@ jobs:
                       echo "==> nginx"
                       "${COMPOSE[@]}" up -d --no-deps --wait site
 
-                      # Конфиг nginx приезжает bind-mount'ом, поэтому compose о его
-                      # изменении не знает -- перечитываем явно. Заодно сбрасывается
-                      # DNS-кеш upstream'а.
+                      # Монтируем каталог: git checkout может заменить inode файла.
+                      # Перед reload убеждаемся, что контейнер видит конфиг текущего коммита.
                       echo "==> reload nginx"
+                      expected_nginx_config="$(sha256sum site/docker/common/nginx/default.conf | cut -d' ' -f1)"
+                      actual_nginx_config="$("${COMPOSE[@]}" exec -T site sha256sum /etc/nginx/conf.d/default.conf | cut -d' ' -f1)"
+                      test "$actual_nginx_config" = "$expected_nginx_config"
                       "${COMPOSE[@]}" exec -T site sh -lc 'nginx -t && nginx -s reload'
 
                       echo "==> verify deployed PHP in both replicas and CLI"
@@ -268,3 +270,30 @@ jobs:
 
                       echo "==> optimize legacy post covers (idempotent backfill)"
                       printf '%s' '${{ steps.deployed_check.outputs.cover_script }}' | base64 -d | bash -eu
+
+                      echo "==> verify public post cover delivery"
+                      blog_html="$(curl --fail --silent --show-error --retry 3 --retry-all-errors https://vashfindir.ru/gazeta)"
+                      cover_paths="$(printf '%s' "$blog_html" | grep -Eo '/uploads/posts/[a-f0-9]{32}\.(png|webp)' | sort -u || true)"
+                      check_cover() {
+                          local path="$1" expected_type response
+                          case "$path" in
+                              *.png) expected_type=image/png ;;
+                              *.webp) expected_type=image/webp ;;
+                              *.jpg) expected_type=image/jpeg ;;
+                              *) return 1 ;;
+                          esac
+                          response="$(curl --fail --silent --show-error --retry 3 --retry-all-errors --head --output /dev/null --write-out '%{http_code} %{content_type}' "https://vashfindir.ru${path}")"
+                          if [ "$response" != "200 $expected_type" ]; then
+                              echo "Unexpected cover response for ${path}: ${response}" >&2
+                              return 1
+                          fi
+                      }
+                      for cover_path in $cover_paths; do
+                          check_cover "$cover_path"
+                          if [[ "$cover_path" == *.webp ]]; then
+                              cover_base="${cover_path%.webp}"
+                              for suffix in -480.webp -800.webp -social.jpg; do
+                                  check_cover "${cover_base}${suffix}"
+                              done
+                          fi
+                      done
