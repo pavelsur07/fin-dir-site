@@ -1,9 +1,10 @@
 {#
-    Шапка сайта: логотип, пункты меню, кнопка «Личный кабинет»; на мобильном -- боковая панель в <dialog> (scripts/website/navigation.js).
+    Шапка сайта: логотип, пункты меню, телефон или кнопка кабинета; на мобильном -- боковая панель в <dialog> (scripts/website/navigation.js).
     Аргументы: brand, brand_href, items [{key, label, href, children (необязательно) [{key, label, text, icon, href, badge}], all {label, href}}],
     active_key, cta {label, href}, current_path (путь страницы -- aria-current у вложенного пункта),
     consult {title, text, label, mobile_label, href} (необязательно) -- карточка разбора в меню «Услуги» и кнопка внизу панели (окно записи),
-    phone {value, href, hours} (необязательно) -- телефон внизу мобильной панели.
+    mobile_cta_only (по умолчанию false) -- оставить кнопку cta только в мобильной панели,
+    phone {value, href, hours} (необязательно) -- номер и часы на десктопе и в панели, иконка звонка в мобильной шапке.
     Пункт с children: на десктопе -- disclosure-кнопка и панель под ней, на мобильном -- аккордеон (раскрыт в активном разделе).
     Пункт без children -- обычная ссылка (так шапку использует layouts/docs.html.twig).
 #}
@@ -25,6 +26,11 @@
             {% include 'website/components/_logo.html.twig' with {s: 24, class: 'md:hidden'} only %}
             {% include 'website/components/_logo.html.twig' with {s: 32, class: 'hidden md:block'} only %}
         </a>
+        {% if phone|default(null) %}
+            <a class="ml-auto flex size-control-touch shrink-0 items-center justify-center rounded-md border border-border-strong bg-surface text-fg focus-visible:shadow-focus lg:hidden" href="{{ phone.href }}" aria-label="Позвонить: {{ phone.value }}">
+                {% include 'website/components/_icon.html.twig' with {name: 'phone', class: 'size-icon-lg'} only %}
+            </a>
+        {% endif %}
         <button class="flex size-control-touch shrink-0 items-center justify-center rounded-md border border-border-strong bg-surface p-0 text-fg focus-visible:shadow-focus lg:hidden" type="button" aria-label="Открыть меню" aria-haspopup="dialog" aria-controls="{{ drawer_id }}" aria-expanded="false" data-vf-menu-open>
             {% include 'website/components/_icon.html.twig' with {name: 'menu', class: 'size-icon-lg'} only %}
         </button>
@@ -42,7 +48,7 @@
                                 </span>
                                 {% if is_active %}<span class="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-accent-fill" aria-hidden="true"></span>{% endif %}
                             </button>
-                            {# Панель -- сразу за кнопкой (порядок Tab); позиционируется от [data-vf-desktop-navigation] (relative): правый край по кнопке «Личный кабинет», за контейнер не выходит. #}
+                            {# Панель -- сразу за кнопкой (порядок Tab); позиционируется от [data-vf-desktop-navigation] (relative): правый край по краю навигации, за контейнер не выходит. #}
                             <div class="absolute top-full right-0 z-50 mt-1 grid gap-4 rounded-xl border border-border-subtle bg-white p-4 shadow-lg {{ consult ? 'w-title grid-cols-3' : 'w-modal-md grid-cols-1' }}" id="{{ navigation_id }}-{{ item.key }}" hidden>
                                 <div class="flex flex-col gap-2 {{ consult ? 'col-span-2' : '' }}">
                                     <ul class="grid grid-cols-2 gap-1">
@@ -77,7 +83,12 @@
                     </li>
                 {% endfor %}
             </ul>
-            {% if cta|default(null) %}
+            {% if phone|default(null) %}
+                <a class="flex min-h-control-touch shrink-0 flex-col items-end justify-center rounded-xs text-right whitespace-nowrap text-fg no-underline hover:text-accent focus-visible:shadow-focus" href="{{ phone.href }}">
+                    <span class="type-t6 font-bold">{{ phone.value }}</span>
+                    {% if phone.hours|default(null) %}<span class="type-t7 text-fg-secondary">{{ phone.hours }}</span>{% endif %}
+                </a>
+            {% elseif cta|default(null) and not mobile_cta_only|default(false) %}
                 {% include 'website/components/_button.html.twig' with {label: cta.label, href: cta.href, variant: 'secondary', size: 'md', icon: 'user'} only %}
             {% endif %}
         </div>
@@ -140,8 +151,10 @@
                     {% if phone|default(null) %}
                         <a class="flex min-h-control-touch items-center justify-center gap-2 rounded-xs type-t6 font-semibold text-fg no-underline focus-visible:shadow-focus" href="{{ phone.href }}">
                             {% include 'website/components/_icon.html.twig' with {name: 'phone', class: 'size-icon-sm shrink-0'} only %}
-                            {{ phone.value }}
-                            {% if phone.hours|default(null) %}<span class="font-normal text-fg-secondary">· {{ phone.hours }}</span>{% endif %}
+                            <span class="flex flex-col items-center">
+                                <span class="whitespace-nowrap">{{ phone.value }}</span>
+                                {% if phone.hours|default(null) %}<span class="type-t7 font-normal text-fg-secondary">{{ phone.hours }}</span>{% endif %}
+                            </span>
                         </a>
                     {% endif %}
                 </div>

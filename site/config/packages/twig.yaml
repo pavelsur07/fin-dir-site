@@ -1,6 +1,19 @@
+parameters:
+  # Заполнить только подтверждёнными контактами {value, href, hours}.
+  vf.phone: null
+
+when@test:
+  parameters:
+    vf.phone:
+      value: '+7 (000) 000-00-00'
+      href: 'tel:+70000000000'
+      hours: 'Пн–Пт 9:00–18:00 МСК'
+
 twig:
   default_path: '%kernel.project_dir%/templates'
   globals:
+    vf_contacts:
+      phone: '%vf.phone%'
     vf_review_duration: '40 минут'
     vf_site_url: '%vf.site_url%'
     # Команда: одни данные для главной и «О компании». photo -- путь в /assets/people/ (пусто -- инициалы).
