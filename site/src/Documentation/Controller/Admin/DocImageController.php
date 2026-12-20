@@ -20,7 +20,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
-#[IsGranted('ROLE_ADMIN')]
+#[IsGranted('ROLE_EDITOR')]
 final class DocImageController extends AbstractController
 {
     #[Route('/admin/docs/pages/{id}/images', name: 'admin_doc_images', methods: ['GET'], requirements: ['id' => '\d+'])]

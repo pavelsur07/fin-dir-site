@@ -276,8 +276,11 @@ React Admin.
 
 Временное исключение (Stage 4): до появления React Admin административный
 раздел реализуется на Twig — `site/src/Admin/`, `site/templates/admin/`.
-Вход — Symfony `form_login` с session cookie, пользователь без сущности
-(memory provider, хеш пароля в env `ADMIN_PASSWORD_HASH`). Страница входа
+Вход — Symfony `form_login` с session cookie. Пользователи хранятся в базе
+(модуль `User`), роли две: `ROLE_ADMIN` и `ROLE_EDITOR`. Новый адрес `/admin/...`
+по умолчанию открыт только администратору; разделы редактора перечислены в
+`access_control`. Логин `admin` с хешем в env `ADMIN_PASSWORD_HASH` — запасной
+вход на время перехода (`docs/plan/Stage_Admin_Users.md`). Страница входа
 остаётся Symfony-формой и после появления React Admin. Новые разделы
 управления контентом на Twig добавляются только до создания `frontend/`.
 

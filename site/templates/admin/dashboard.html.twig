@@ -9,6 +9,7 @@
 
     {% set number_classes = 'font-display type-t2-article tabular-nums' %}
     <ul class="mb-10 grid max-w-page gap-4 md:grid-cols-2 xl:grid-cols-4" data-admin-today>
+        {% if is_granted('ROLE_ADMIN') %}
         <li>
             <a class="grid h-full content-start gap-1 rounded-lg border bg-white p-6 no-underline transition-colors hover:bg-surface-muted focus-visible:shadow-focus" href="{{ path('admin_lead_list', {status: 'new'}) }}" data-admin-today-card="new-leads">
                 <span class="{{ number_classes }} {{ new_leads > 0 ? 'text-accent' : 'text-fg' }}">{{ new_leads }}</span>
@@ -47,6 +48,7 @@
                 </ul>
             {% endif %}
         </li>
+        {% endif %}
         <li class="grid content-start gap-3 rounded-lg border bg-white p-6" data-admin-today-card="drafts">
             <span class="font-semibold text-fg">Черновики</span>
             <ul class="grid gap-2">
@@ -56,6 +58,7 @@
         </li>
     </ul>
 
+    {% if is_granted('ROLE_ADMIN') %}
     <section class="max-w-page" aria-labelledby="dashboard-latest-title">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 class="type-t3" id="dashboard-latest-title">Последние обращения</h2>
@@ -98,4 +101,5 @@
             </div>
         {% endif %}
     </section>
+    {% endif %}
 {% endblock %}

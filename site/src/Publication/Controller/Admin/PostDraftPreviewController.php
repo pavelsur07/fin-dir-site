@@ -15,7 +15,7 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  * Предпросмотр текста статьи без сохранения: редактор присылает текущий Markdown,
  * в ответ -- HTML-фрагмент тем же рендером, что на сайте. Ничего не пишет в базу.
  */
-#[IsGranted('ROLE_ADMIN')]
+#[IsGranted('ROLE_EDITOR')]
 final class PostDraftPreviewController extends AbstractController
 {
     /** Тот же предел, что у поля «Текст» (PostInput). */

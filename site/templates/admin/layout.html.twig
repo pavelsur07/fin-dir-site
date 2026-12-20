@@ -1,4 +1,4 @@
-{% set admin_asset_version = '1681a2b09ae9' %}
+{% set admin_asset_version = 'ef2668485b6e' %}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -14,17 +14,19 @@
 <body class="admin-ui bg-paper font-sans text-navy-900">
 {% block page %}
     {% set route = app.request.attributes.get('_route') ?? '' %}
-    {# Один список разделов: новый раздел админки -- одна строка здесь. #}
+    {# Один список разделов: новый раздел админки -- одна строка здесь. admin: true -- редактору не показываем;
+       сам доступ закрывают access_control и #[IsGranted]. #}
     {% set menu = [
         {label: 'Панель', route: 'admin_dashboard', active_prefix: 'admin_dashboard'},
         {label: 'Публикации', route: 'admin_post_list', active_prefix: 'admin_post'},
         {label: 'Документация', route: 'admin_doc_pages', active_prefix: 'admin_doc'},
         {label: 'Кейсы', route: 'admin_case_list', active_prefix: 'admin_case'},
-        {label: 'Обращения', route: 'admin_lead_list', active_prefix: 'admin_lead', counter: true},
-        {label: 'Настройки', route: 'admin_settings_bitrix24', active_prefix: 'admin_settings'},
-    ] %}
+        {label: 'Обращения', route: 'admin_lead_list', active_prefix: 'admin_lead', counter: true, admin: true},
+        {label: 'Настройки', route: 'admin_settings_bitrix24', active_prefix: 'admin_settings', admin: true},
+        {label: 'Пользователи', route: 'admin_user_list', active_prefix: 'admin_user', admin: true},
+    ]|filter(item => not (item.admin ?? false) or is_granted('ROLE_ADMIN')) %}
     {# Счётчик считается один раз (фрагмент-контроллер) и выводится в обоих местах меню. #}
-    {% set counter %}{{ render(controller('App\\Lead\\Controller\\Admin\\LeadCounterController')) }}{% endset %}
+    {% set counter %}{% if is_granted('ROLE_ADMIN') %}{{ render(controller('App\\Lead\\Controller\\Admin\\LeadCounterController')) }}{% endif %}{% endset %}
     <a class="fixed left-4 top-2 admin-skip-link -translate-y-24 rounded-md bg-white px-3 py-2 text-fg focus:translate-y-0" href="#main">К содержимому</a>
     <div class="flex min-h-screen">
         <div data-admin-sidebar class="admin-navigation admin-sidebar dark sticky top-0 hidden w-sidebar shrink-0 flex-col overflow-y-auto bg-surface px-4 py-6 text-white lg:flex">
