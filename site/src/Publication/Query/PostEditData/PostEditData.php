@@ -30,6 +30,7 @@ final readonly class PostEditData
         public ?PostRubric $rubric = null,
         ?string $coverFile = null,
         ?string $coverAlt = null,
+        public bool $showOnHome = false,
     ) {
         $this->cover = PostCover::fromColumns($coverFile, $coverAlt);
     }

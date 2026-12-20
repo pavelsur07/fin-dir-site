@@ -416,6 +416,28 @@ final class AdminPostTest extends WebTestCase
         self::assertSelectorExists('script[src^="/assets/admin/tabs.js?v="]');
     }
 
+    public function testHomeCheckboxIsSavedOnCreateAndCleared(): void
+    {
+        $this->logIn();
+        $crawler = $this->client->request('GET', '/admin/posts/new');
+        self::assertStringContainsString('сначала отмеченные, затем свежие с обложкой', $crawler->filter('#post_showOnHome_help')->text());
+        $this->client->submitForm('Создать черновик', [
+            'post[title]' => 'Для главной',
+            'post[slug]' => 'for-home',
+            'post[body]' => 'Текст',
+            'post[showOnHome]' => true,
+        ]);
+        $id = (int) $this->findPost('for-home')->id();
+
+        $this->client->request('GET', '/admin/posts/'.$id.'/edit');
+        self::assertSelectorExists('#post_showOnHome[checked]');
+        $this->client->submitForm('Сохранить', ['post[showOnHome]' => false]);
+        self::assertResponseRedirects();
+
+        $this->client->request('GET', '/admin/posts/'.$id.'/edit');
+        self::assertSelectorExists('#post_showOnHome:not([checked])');
+    }
+
     public function testCreateDraftWithCover(): void
     {
         $this->logIn();

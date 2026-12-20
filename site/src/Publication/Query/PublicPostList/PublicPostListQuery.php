@@ -55,6 +55,27 @@ final class PublicPostListQuery
     }
 
     /**
+     * Блок «Газета» на главной: отмеченные владельцем, затем свежие с обложкой, затем свежие без неё.
+     * Неполный ряд не показываем: статей меньше лимита -- пустой список, блок не выводится.
+     *
+     * @return list<PublicPostListItem>
+     */
+    public function forHome(int $limit = 4): array
+    {
+        /** @var list<PublicPostListItem> $items */
+        $items = $this->published()
+            ->addSelect('CASE WHEN p.showOnHome = true THEN 0 WHEN p.coverFile IS NOT NULL THEN 1 ELSE 2 END AS HIDDEN homePriority')
+            ->orderBy('homePriority', 'ASC')
+            ->addOrderBy('p.publishedAt', 'DESC')
+            ->addOrderBy('p.id', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+
+        return \count($items) < $limit ? [] : $items;
+    }
+
+    /**
      * Последние статьи для блока "Читайте также".
      *
      * @return list<PublicPostListItem>

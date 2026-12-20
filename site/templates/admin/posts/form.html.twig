@@ -29,7 +29,7 @@
 
     {# Разделы формы. Одна форма и одна кнопка: вкладки только скрывают части, сохраняется всё сразу. #}
     {% set tabs = [
-        {id: 'main', label: 'Основное', fields: [form.title, form.slug, form.rubric, form.excerpt]},
+        {id: 'main', label: 'Основное', fields: [form.title, form.slug, form.rubric, form.excerpt, form.showOnHome]},
         {id: 'body', label: 'Текст', fields: [form.body]},
         {id: 'cover', label: 'Обложка', fields: [form.coverUpload, form.coverAlt]|merge(form.removeCover is defined ? [form.removeCover] : [])},
         {id: 'seo', label: 'SEO', fields: [form.metaTitle, form.metaDescription, form.formTitle]},

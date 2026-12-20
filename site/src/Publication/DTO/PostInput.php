@@ -48,6 +48,9 @@ final class PostInput
     /** Рубрика из фиксированного списка; пусто -- статья без рубрики. */
     public ?PostRubric $rubric = null;
 
+    /** Отметка для блока «Газета» на главной. */
+    public bool $showOnHome = false;
+
     /** Новая обложка. Ограничения проверяются до декодирования. */
     #[Assert\Image(
         maxSize: PostCover::MAX_SIZE,
@@ -94,6 +97,7 @@ final class PostInput
         $input->metaDescription = $data->metaDescription;
         $input->formTitle = $data->formTitle;
         $input->rubric = $data->rubric;
+        $input->showOnHome = $data->showOnHome;
         $input->version = $data->version;
         $input->currentCoverFile = $data->cover?->file;
         $input->coverAlt = $data->cover?->alt;

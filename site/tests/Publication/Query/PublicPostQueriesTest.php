@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Publication\Query;
 
+use App\Publication\Entity\Post;
 use App\Publication\Exception\PostNotFound;
 use App\Publication\Query\PublicPost\PublicPostQuery;
 use App\Publication\Query\PublicPostList\PublicPostListItem;
@@ -94,6 +95,44 @@ final class PublicPostQueriesTest extends KernelTestCase
         self::assertSame(['older'], $this->slugs($related));
     }
 
+    public function testHomeListTakesMarkedThenCoveredThenRest(): void
+    {
+        // В setUp: опубликованы older (январь) и newer (февраль), обе без обложки и отметки.
+        $this->persist(
+            PostBuilder::aPost()->withSlug('marked-old')->shownOnHome()->published('2025-01-01')->build(),
+            PostBuilder::aPost()->withSlug('marked-new')->shownOnHome()->withCover()->published('2025-02-01')->build(),
+            PostBuilder::aPost()->withSlug('covered')->withCover()->published('2025-03-01')->build(),
+            PostBuilder::aPost()->withSlug('marked-draft')->shownOnHome()->withCover()->build(),
+            PostBuilder::aPost()->withSlug('marked-archived')->shownOnHome()->withCover()->published('2026-05-01')->archived()->build(),
+        );
+
+        $items = self::getContainer()->get(PublicPostListQuery::class)->forHome();
+
+        self::assertSame(['marked-new', 'marked-old', 'covered', 'newer'], $this->slugs($items));
+    }
+
+    public function testHomeListPrefersNewestWithinEachGroup(): void
+    {
+        $this->persist(...array_map(
+            static fn (int $day) => PostBuilder::aPost()->withSlug('marked-'.$day)->shownOnHome()->published('2025-01-0'.$day)->build(),
+            [1, 2, 3, 4, 5],
+        ));
+
+        $items = self::getContainer()->get(PublicPostListQuery::class)->forHome();
+
+        self::assertSame(['marked-5', 'marked-4', 'marked-3', 'marked-2'], $this->slugs($items));
+    }
+
+    public function testHomeListIsEmptyWhenRowIsIncomplete(): void
+    {
+        $this->persist(
+            PostBuilder::aPost()->withSlug('third')->published('2026-03-01')->build(),
+            PostBuilder::aPost()->withSlug('marked-draft')->shownOnHome()->build(),
+        );
+
+        self::assertSame([], self::getContainer()->get(PublicPostListQuery::class)->forHome());
+    }
+
     public function testPublishedPostIsFoundBySlug(): void
     {
         $post = self::getContainer()->get(PublicPostQuery::class)->getBySlug('older');
@@ -125,6 +164,15 @@ final class PublicPostQueriesTest extends KernelTestCase
 
         self::assertSame(['newer', 'older'], array_column($rows, 'slug'));
         self::assertInstanceOf(\DateTimeImmutable::class, $rows[0]['updatedAt']);
+    }
+
+    private function persist(Post ...$posts): void
+    {
+        foreach ($posts as $post) {
+            $this->entityManager->persist($post);
+        }
+        $this->entityManager->flush();
+        $this->entityManager->clear();
     }
 
     /**

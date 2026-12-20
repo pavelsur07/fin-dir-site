@@ -25,6 +25,7 @@ final class PostBuilder
     private ?string $formTitle = null;
     private ?PostRubric $rubric = null;
     private ?PostCover $cover = null;
+    private bool $showOnHome = false;
 
     private function __construct()
     {
@@ -86,6 +87,13 @@ final class PostBuilder
         return $this;
     }
 
+    public function shownOnHome(): self
+    {
+        $this->showOnHome = true;
+
+        return $this;
+    }
+
     public function createdAt(string $at): self
     {
         $this->createdAt = new \DateTimeImmutable($at);
@@ -115,6 +123,8 @@ final class PostBuilder
         if (null !== $this->cover) {
             $post->changeCover($this->cover, $this->createdAt);
         }
+
+        $post->changeHomeVisibility($this->showOnHome, $this->createdAt);
 
         // Состояние собирается штатными переходами Entity, а не reflection:
         // builder не обходит бизнес-правила.
