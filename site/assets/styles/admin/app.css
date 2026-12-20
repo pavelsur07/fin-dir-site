@@ -85,6 +85,9 @@
   .admin-editor :where(li) { @apply relative mb-2 last:mb-0; }
   .admin-editor :where(a) { @apply text-accent underline; }
   .admin-editor :where(blockquote) { @apply my-6 rounded-md border-l-2 border-border-strong bg-surface-muted p-6; }
+  .admin-editor [data-editor-callout="calloutSummary"] { @apply rounded-lg border-0; }
+  .admin-editor [data-editor-callout="calloutInfo"] { @apply border border-info-border bg-info-bg p-4; }
+  .admin-editor [data-editor-callout="calloutTip"] { @apply border p-4; }
   .admin-editor :where(pre) { @apply my-6 overflow-x-auto rounded-lg bg-surface-muted p-4 type-t6; }
   .admin-editor :where(code) { @apply rounded-xs bg-surface-muted px-1 type-t6; }
   .admin-editor :where(hr) { @apply my-8 border-t border-border-subtle; }

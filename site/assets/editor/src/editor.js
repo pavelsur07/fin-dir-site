@@ -13,12 +13,15 @@ import {clipboard} from '@milkdown/kit/plugin/clipboard';
 import {cursor} from '@milkdown/kit/plugin/cursor';
 import {history} from '@milkdown/kit/plugin/history';
 import {trailing} from '@milkdown/kit/plugin/trailing';
-import {setBlockType, toggleMark} from '@milkdown/kit/prose/commands';
+import {lift, setBlockType, toggleMark} from '@milkdown/kit/prose/commands';
 import {redo, undo} from '@milkdown/kit/prose/history';
-import {Fragment, Slice} from '@milkdown/kit/prose/model';
+import {Fragment, NodeRange, Slice} from '@milkdown/kit/prose/model';
 import {EditorState, NodeSelection, Plugin, Selection} from '@milkdown/kit/prose/state';
 import {TableMap, deleteColumn, deleteRow, deleteTable, isInTable, moveTableColumn, moveTableRow, selectedRect} from '@milkdown/kit/prose/tables';
+import {Decoration, DecorationSet} from '@milkdown/kit/prose/view';
 import {$prose} from '@milkdown/kit/utils';
+import {CALLOUT_TITLES, calloutLabel} from './callout.js';
+import {cleanPastedHtml} from './paste.js';
 
 const without = (preset, ...removed) => {
     const drop = new Set(removed.flat());
@@ -66,6 +69,8 @@ const describe = (state) => {
     };
     const block = $from.parent;
     const table = isInTable(state) ? selectedRect(state) : null;
+    const quote = ancestor($from, 'blockquote');
+    const callout = quote && calloutLabel(quote.node)?.kind;
     const selected = state.selection instanceof NodeSelection ? state.selection.node : null;
     return {
         // "# " на сайте становится H2, поэтому уровень 1 показываем как H2.
@@ -76,7 +81,8 @@ const describe = (state) => {
         image: selected?.type.name === 'image' ? {...selected.attrs, position: from} : null,
         bulletList: !!ancestor($from, 'bullet_list'),
         orderedList: !!ancestor($from, 'ordered_list'),
-        quote: !!ancestor($from, 'blockquote'),
+        quote: !!quote && !callout,
+        callout: callout || null,
         undo: undo(state),
         redo: redo(state),
         table: table && {
@@ -93,9 +99,9 @@ const describe = (state) => {
 };
 
 /**
- * @param {{root: HTMLElement, markdown: string, attributes?: Record<string, string>, imageUrl?: (src: string) => ?string, onChange?: () => void, onState?: (state: object) => void}} options
+ * @param {{root: HTMLElement, markdown: string, attributes?: Record<string, string>, imageUrl?: (src: string) => ?string, onChange?: () => void, onImagesDropped?: () => void, onState?: (state: object) => void}} options
  */
-export async function createEditor({root, markdown, attributes = {}, imageUrl = () => null, onChange = () => {}, onState = () => {}}) {
+export async function createEditor({root, markdown, attributes = {}, imageUrl = () => null, onChange = () => {}, onImagesDropped = () => {}, onState = () => {}}) {
     let ready = false;
     const observer = $prose(() => new Plugin({
         view: () => ({
@@ -110,9 +116,29 @@ export async function createEditor({root, markdown, attributes = {}, imageUrl = 
                 // Перенос строки внутри ячейки в Markdown не сохраняется -- не даём его поставить.
                 return event.key === 'Enter' && event.shiftKey && isInTable(view.state);
             },
+            transformPastedHTML: (html) => {
+                try {
+                    return cleanPastedHtml(html);
+                } catch (error) {
+                    // Неожиданная разметка не должна отменять вставку: схема отбросит лишнее сама.
+                    console.error(error);
+                    return html;
+                }
+            },
+            // Вид выноски виден в редакторе так же, как на сайте. В документ и Markdown он не пишется.
+            decorations: (state) => {
+                const decorations = [];
+                state.doc.descendants((node, position) => {
+                    const kind = node.type.name === 'blockquote' ? calloutLabel(node)?.kind : null;
+                    if (kind) decorations.push(Decoration.node(position, position + node.nodeSize, {'data-editor-callout': kind}));
+                    return !node.isTextblock;
+                });
+                return DecorationSet.create(state.doc, decorations);
+            },
             // Чужие адреса MarkdownRenderer не выводит. Ссылку post-image: не проверяем по списку:
             // он мог не загрузиться, и перенос абзаца молча удалил бы картинку.
             transformPasted: (slice) => {
+                let dropped = false;
                 const clean = (fragment) => {
                     const nodes = [];
                     fragment.forEach((node) => {
@@ -120,13 +146,16 @@ export async function createEditor({root, markdown, attributes = {}, imageUrl = 
                             // Без подписи схема читает из HTML вместо неё описание.
                             const {src, alt, title} = node.attrs;
                             if (src.startsWith('post-image:')) nodes.push(node.type.create({src, alt, title: title === alt ? '' : title}));
+                            else dropped = true;
                             return;
                         }
                         nodes.push(node.isLeaf ? node : node.copy(clean(node.content)));
                     });
                     return Fragment.from(nodes);
                 };
-                return new Slice(clean(slice.content), slice.openStart, slice.openEnd);
+                const content = clean(slice.content);
+                if (dropped) onImagesDropped();
+                return new Slice(content, slice.openStart, slice.openEnd);
             },
         },
     }));
@@ -218,6 +247,58 @@ export async function createEditor({root, markdown, attributes = {}, imageUrl = 
         return true;
     });
 
+    const quoteAround = () => {
+        const quote = ancestor(view.state.selection.$from, 'blockquote');
+        return quote && {...quote, label: calloutLabel(quote.node)};
+    };
+    // Метка со знаком после неё: "Важно: текст" -> "текст". Отдельный абзац с одной меткой уходит целиком.
+    const removeLabel = (tr, {node, start, label}) => {
+        const paragraph = node.firstChild;
+        const rest = paragraph.textContent.slice(label.length).replace(/^[\s:.]+/, '');
+        if (!rest && node.childCount > 1) return tr.delete(start, start + paragraph.nodeSize);
+        return tr.delete(start + 1, start + 1 + paragraph.textContent.length - rest.length);
+    };
+    const callout = (kind) => {
+        if (isInTable(view.state)) return false;
+        const quote = quoteAround();
+        if (quote?.label?.kind === kind) {
+            if (quote.label.length > 0) view.dispatch(removeLabel(view.state.tr, quote));
+            return unquote();
+        }
+        const title = view.state.schema.text(CALLOUT_TITLES[kind], [marks.strong.create()]);
+        const {tr} = view.state;
+        if (quote?.label?.length > 0) {
+            view.dispatch(tr.replaceWith(quote.start + 1, quote.start + 1 + quote.label.length, title));
+            return true;
+        }
+        let start = quote?.start;
+        if (!quote) {
+            const {$from, $to} = view.state.selection;
+            const from = $from.depth === 0 ? $from.pos : $from.before(1);
+            const to = $to.depth === 0 ? $to.pos : $to.after(1);
+            if (from === to) return false;
+            tr.wrap(new NodeRange(tr.doc.resolve(from), tr.doc.resolve(to), 0), [{type: nodes.blockquote}]);
+            start = from + 1;
+        }
+        // Метка -- отдельный абзац: на сайте она и есть заголовок выноски.
+        const label = nodes.paragraph.create(null, title);
+        tr.insert(start, label);
+        // "Выделить всё" остаётся снаружи цитаты: повторное нажатие вложило бы её в ещё одну.
+        if (tr.selection.$from.depth === 0) tr.setSelection(Selection.near(tr.doc.resolve(start + label.nodeSize)));
+        view.dispatch(tr);
+        return true;
+    };
+    // Снимает цитату со всего содержимого, а не только с абзаца под курсором.
+    const unquote = () => {
+        const quote = quoteAround();
+        if (!quote) return false;
+        const {tr} = view.state;
+        const range = tr.doc.resolve(quote.start + 1).blockRange(tr.doc.resolve(quote.start + quote.node.content.size - 1), (node) => node.type === nodes.blockquote);
+        if (!range) return apply(lift);
+        view.dispatch(tr.lift(range, range.depth - 1));
+        return true;
+    };
+
     const commands = {
         paragraph: () => apply(setBlockType(nodes.paragraph)),
         h2: () => apply(setBlockType(nodes.heading, {level: 2})),
@@ -226,7 +307,17 @@ export async function createEditor({root, markdown, attributes = {}, imageUrl = 
         italic: () => apply(toggleMark(marks.emphasis)),
         bulletList: () => call(toggleBulletListCommand),
         orderedList: () => call(toggleOrderedListCommand),
-        quote: () => call(toggleBlockquoteCommand),
+        quote: () => {
+            const quote = quoteAround();
+            if (quote?.label?.length > 0) {
+                view.dispatch(removeLabel(view.state.tr, quote));
+                return true;
+            }
+            return quote ? unquote() : call(toggleBlockquoteCommand);
+        },
+        calloutSummary: () => callout('calloutSummary'),
+        calloutInfo: () => callout('calloutInfo'),
+        calloutTip: () => callout('calloutTip'),
         undo: () => apply(undo),
         redo: () => apply(redo),
         link: (href) => {
@@ -300,10 +391,22 @@ export async function createEditor({root, markdown, attributes = {}, imageUrl = 
     return {
         // Пустые абзацы нужны только курсору: на сайте их нет, в Markdown они дали бы лишние пустые строки.
         getMarkdown: () => {
-            const blocks = [];
-            view.state.doc.forEach((node) => {
-                if (node.type !== nodes.paragraph || node.childCount > 0) blocks.push(node);
-            });
+            const filled = (parent) => {
+                const content = [];
+                parent.forEach((node) => {
+                    if (node.type === nodes.paragraph && node.childCount === 0) return;
+                    if (![nodes.blockquote, nodes.bullet_list, nodes.ordered_list, nodes.list_item].includes(node.type)) {
+                        content.push(node);
+                        return;
+                    }
+                    const inner = filled(node);
+                    if (inner.length > 0) content.push(node.copy(Fragment.from(inner)));
+                    // Пустой пункт списка виден на сайте, пустая цитата -- нет.
+                    else if (node.type === nodes.list_item) content.push(node);
+                });
+                return content;
+            };
+            const blocks = filled(view.state.doc);
             return blocks.length === 0 ? '' : editor.ctx.get(serializerCtx)(view.state.doc.copy(Fragment.from(blocks)));
         },
         // Новый текст -- новое состояние: отмена не должна возвращать текст, который правили в другом режиме.

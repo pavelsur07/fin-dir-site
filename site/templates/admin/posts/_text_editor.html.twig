@@ -61,6 +61,9 @@
             {% include button with {command: 'bulletList', state: 'bulletList', label: 'Маркированный список', icon: 'list'} only %}
             {% include button with {command: 'orderedList', state: 'orderedList', label: 'Нумерованный список', icon: 'list-ordered'} only %}
             {% include button with {command: 'quote', state: 'quote', label: 'Цитата', icon: 'text-quote'} only %}
+            {% include button with {command: 'calloutSummary', state: 'calloutSummary', label: 'Коротко', title: 'Выноска «Коротко»: главные тезисы'} only %}
+            {% include button with {command: 'calloutInfo', state: 'calloutInfo', label: 'Важно', title: 'Выноска «Важно»'} only %}
+            {% include button with {command: 'calloutTip', state: 'calloutTip', label: 'Совет', title: 'Выноска «Совет»'} only %}
             {% include button with {command: 'open-table', label: 'Вставить таблицу', icon: 'table'} only %}
             {% include button with {command: 'open-image', state: 'image', label: 'Картинка', icon: 'image'} only %}
             {% include button with {command: 'undo', label: 'Отменить', title: 'Отменить (Ctrl+Z)', icon: 'undo-2'} only %}

@@ -191,6 +191,7 @@
 
     const isOn = (name) => {
         if (name.startsWith('align')) return state.table?.align === name.slice(5).toLowerCase();
+        if (name.startsWith('callout')) return state.callout === name;
         return name === state.block || (['link', 'image'].includes(name) ? !!state[name] : state[name] === true);
     };
     const isAvailable = (command) => {
@@ -201,7 +202,8 @@
             case 'open-table': return !table;
             case 'open-image': return !!images && (!table || !!state.image);
             // Внутри ячейки Markdown допускает только строку текста.
-            case 'h2': case 'h3': case 'bulletList': case 'orderedList': case 'quote': return !table;
+            case 'h2': case 'h3': case 'bulletList': case 'orderedList': case 'quote':
+            case 'calloutSummary': case 'calloutInfo': case 'calloutTip': return !table;
             case 'rowBefore': return !!table && !table.header;
             case 'rowUp': return !!table && table.top > 1 && table.top === table.bottom;
             case 'rowDown': return !!table && !table.header && table.top === table.bottom && table.bottom < table.rows - 1;
@@ -366,6 +368,7 @@
             attributes: {role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': `${textarea.id}_label`},
             imageUrl: (src) => images?.url(src) ?? null,
             onChange,
+            onImagesDropped: () => say('Картинки из буфера не перенесены. Вставьте их в текст отдельно: кнопкой «Картинка» или перетащите файл.'),
             onState,
         });
         baseline = markdown();
