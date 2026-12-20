@@ -1,0 +1,36 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}{{ user ? 'Редактирование пользователя' : 'Новый пользователь' }}{% endblock %}
+
+{% block body %}
+    {% include 'admin/_page_header.html.twig' with {
+        title: user ? user.name : 'Новый пользователь',
+        back: {label: 'Пользователи', href: path('admin_user_list')},
+        badge: user and user.disabledAt ? {label: 'Отключён'} : null,
+    } only %}
+
+    {{ form_start(form, {attr: {class: 'max-w-measure rounded-lg border bg-white p-4 md:p-6', novalidate: 'novalidate'}}) }}
+        {% if form.vars.errors|length > 0 or form.version.vars.errors|length > 0 %}
+            <div class="mb-4 rounded-lg border border-error-border bg-error-bg p-4 type-t6 text-error" role="alert">{{ form_errors(form) }}{{ form_errors(form.version) }}</div>
+        {% endif %}
+
+        {% for field in [form.name, form.email, form.role] %}
+            <div class="mb-4 min-w-0">
+                {{ form_label(field) }}
+                {{ form_widget(field, {attr: field.vars.attr|merge({class: 'admin-field w-full'})}) }}
+                {{ form_help(field) }}
+                {{ form_errors(field) }}
+            </div>
+        {% endfor %}
+
+        {% if not user %}
+            <p class="mb-4 type-t6 text-fg-secondary">После создания появится временный пароль. Передайте его лично: при первом входе система попросит придумать новый.</p>
+        {% endif %}
+
+        {{ form_rest(form) }}
+        <div class="flex flex-wrap items-center gap-2">
+            {% include 'admin/_button.html.twig' with {label: user ? 'Сохранить' : 'Создать пользователя', variant: 'primary'} only %}
+            <a class="type-t6 text-fg-secondary" href="{{ path('admin_user_list') }}">К списку</a>
+        </div>
+    {{ form_end(form) }}
+{% endblock %}

@@ -8,6 +8,7 @@ use App\Bitrix24\Entity\Bitrix24Connection;
 use App\Tests\ClientCase\Builder\ClientCaseBuilder;
 use App\Tests\Lead\Builder\LeadBuilder;
 use App\Tests\Publication\Builder\PostBuilder;
+use App\Tests\User\Builder\UserBuilder;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
@@ -21,11 +22,13 @@ final class AdminBrowserFixturesTest extends WebTestCase
         $post = PostBuilder::aPost()->withSlug('browser-long-post')->withTitle(str_repeat('ЗаголовокБезПробелов', 10))->build();
         $case = ClientCaseBuilder::aCase()->withSlug('browser-long-case')->withTitle(str_repeat('ЗаголовокБезПробелов', 10))->build();
         $lead = LeadBuilder::aLead()->withSubmissionId('00000000-0000-4000-8000-000000000099')->withContact(str_repeat('a', 120).'@example.test')->build();
+        $admin = UserBuilder::anAdmin()->build();
         foreach ([
             $post, $case, $lead,
             PostBuilder::aPost()->withSlug('browser-second-post')->published()->build(),
             ClientCaseBuilder::aCase()->withSlug('browser-second-case')->published()->build(),
             LeadBuilder::aLead()->withSubmissionId('00000000-0000-4000-8000-000000000100')->build(),
+            $admin, UserBuilder::anEditor()->withName(str_repeat('ИмяБезПробелов', 8))->withTemporaryPassword()->build(),
         ] as $entity) {
             $entityManager->persist($entity);
         }
@@ -37,7 +40,7 @@ final class AdminBrowserFixturesTest extends WebTestCase
 
         $pages = ['login' => '/admin/login'];
         $this->capture($client, $pages);
-        $client->submitForm('Войти', ['_username' => 'admin', '_password' => 'test-password']);
+        $client->submitForm('Войти', ['_username' => $admin->email(), '_password' => UserBuilder::PASSWORD]);
         self::assertResponseRedirects('/admin');
         $this->capture($client, [
             'dashboard' => '/admin',
@@ -48,6 +51,9 @@ final class AdminBrowserFixturesTest extends WebTestCase
             'case-form' => '/admin/cases/'.$case->id().'/edit',
             'lead-card' => '/admin/leads/'.$lead->id(),
             'settings-bitrix24' => '/admin/settings/bitrix24',
+            'users' => '/admin/users',
+            'user-form' => '/admin/users/new',
+            'password' => '/admin/password',
         ]);
     }
 

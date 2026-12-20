@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-#[IsGranted('ROLE_ADMIN')]
+#[IsGranted('ROLE_EDITOR')]
 final class PostPreviewController extends AbstractController
 {
     #[Route('/admin/posts/{id}/preview', name: 'admin_post_preview', requirements: ['id' => '\d+'], methods: ['GET'])]

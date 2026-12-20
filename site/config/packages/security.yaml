@@ -2,10 +2,18 @@ security:
     password_hashers:
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
 
-    # ponytail: сущности пользователей нет -- один контент-менеджер, пароль
-    # приходит хешем из окружения. Хеш: make console CMD="security:hash-password".
-    # Появятся разные пользователи и роли -- заменить на entity provider.
+    role_hierarchy:
+        ROLE_ADMIN: ROLE_EDITOR
+
+    # Пользователи -- в базе (модуль User). admin_user -- запасной вход на время
+    # перехода: логин admin, хеш пароля в окружении. Совпасть с логином из базы
+    # он не может, там логин -- email.
     providers:
+        admin_accounts:
+            chain:
+                providers: [database_user, admin_user]
+        database_user:
+            id: App\User\Security\AdminUserProvider
         admin_user:
             memory:
                 users:
@@ -24,6 +32,9 @@ security:
             pattern: ^/mcp/docs$
             host: ^vashfindir\.ru$
             stateless: true
+            # Пользователя даёт сам DocMcpAccessTokenHandler. Провайдер указан, потому что
+            # при нескольких провайдерах Symfony требует выбрать явно.
+            provider: database_user
             access_token:
                 token_handler: App\Documentation\Security\DocMcpAccessTokenHandler
                 token_extractors: [App\Documentation\Security\DocMcpTokenExtractor]
@@ -33,7 +44,7 @@ security:
         # Только /admin: публичный сайт в firewall не попадает и сессию не стартует.
         admin:
             pattern: ^/admin
-            provider: admin_user
+            provider: admin_accounts
             form_login:
                 login_path: admin_login
                 check_path: admin_login
@@ -50,6 +61,10 @@ security:
     access_control:
         - { path: ^/mcp/docs$, roles: ROLE_DOCS_MCP }
         - { path: ^/admin/login$, roles: PUBLIC_ACCESS }
+        # Разделы редактора перечислены явно: новый адрес в /admin по умолчанию
+        # открыт только администратору.
+        - { path: ^/admin$, roles: ROLE_EDITOR }
+        - { path: ^/admin/(password|posts|cases|docs)(/|$), roles: ROLE_EDITOR }
         - { path: ^/admin, roles: ROLE_ADMIN }
 
 when@test:

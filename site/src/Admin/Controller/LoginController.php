@@ -15,7 +15,7 @@ final class LoginController extends AbstractController
     #[Route('/admin/login', name: 'admin_login', methods: ['GET', 'POST'])]
     public function __invoke(AuthenticationUtils $authenticationUtils): Response
     {
-        if ($this->isGranted('ROLE_ADMIN')) {
+        if ($this->isGranted('ROLE_EDITOR')) {
             return $this->redirectToRoute('admin_dashboard');
         }
 

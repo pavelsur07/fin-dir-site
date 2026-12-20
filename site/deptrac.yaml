@@ -13,6 +13,11 @@ deptrac:
           collectors:
               - type: classNameRegex
                 value: '#^App\\Documentation\\Security\\#'
+        # Граница модуля User с Symfony Security: principal, провайдер, слушатель.
+        - name: UserSecurity
+          collectors:
+              - type: classNameRegex
+                value: '#^App\\User\\Security\\#'
         - name: PsrHttp
           collectors:
               - type: classNameRegex
@@ -143,6 +148,7 @@ deptrac:
     ruleset:
         DocumentationMcp: [Service, Query, DTO, Adapter, Exception, ValueObject, Symfony, Pagerfanta, McpSdk, PsrHttp]
         DocumentationSecurity: [Symfony, DTO, Adapter, Query, Exception]
+        UserSecurity: [Symfony, Query, ValueObject]
         PsrHttp: []
         McpSdk: []
         # Контроллер: один Query или один Application Service плюс HTTP-обвязка.
@@ -151,6 +157,7 @@ deptrac:
         Controller:
             - DocumentationMcp
             - DocumentationSecurity
+            - UserSecurity
             - Service
             - Query
             - Symfony
@@ -173,6 +180,7 @@ deptrac:
         # Repository загружает и сохраняет Entity, транзакцией не управляет.
         Repository:
             - Entity
+            - ValueObject
             - DoctrineOrm
             - DoctrineMapping
             - Exception
@@ -219,6 +227,7 @@ deptrac:
             - Service
             - Symfony
             - Clock
+            - ValueObject
 
         Twig:
             - ValueObject

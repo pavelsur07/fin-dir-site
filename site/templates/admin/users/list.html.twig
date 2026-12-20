@@ -1,0 +1,73 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Пользователи{% endblock %}
+
+{% block body %}
+    {% include 'admin/_page_header.html.twig' with {title: 'Пользователи', primary: {label: 'Новый пользователь', href: path('admin_user_new')}} only %}
+
+    {% if users is empty %}
+        {% include 'admin/_empty_state.html.twig' with {text: 'Пользователей пока нет. Создайте первого администратора.', action: {label: 'Новый пользователь', href: path('admin_user_new')}} only %}
+    {% else %}
+        <div class="overflow-x-auto">
+            <table class="admin-table">
+                <thead>
+                <tr>
+                    <th scope="col">Имя</th>
+                    <th scope="col">Роль</th>
+                    <th scope="col">Доступ</th>
+                    <th scope="col">Создан</th>
+                    <th scope="col">Действия</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for user in users %}
+                    {% set is_self = user.email == app.user.userIdentifier %}
+                    <tr>
+                        <td class="admin-cell-text">
+                            <a class="admin-link" href="{{ path('admin_user_edit', {id: user.id}) }}">{{ user.name }}</a>{% if is_self %} <span class="text-fg-secondary">(вы)</span>{% endif %}
+                            <div class="type-t6 text-fg-secondary">{{ user.email }}</div>
+                        </td>
+                        <td>{{ user.role.label }}</td>
+                        <td>
+                            {% if user.disabledAt %}
+                                {% include 'admin/_status_badge.html.twig' with {label: 'Отключён'} only %}
+                            {% else %}
+                                {% include 'admin/_status_badge.html.twig' with {label: 'Активен', tone: 'success'} only %}
+                                {% if user.mustChangePassword %}<div class="type-t6 text-fg-secondary">Временный пароль</div>{% endif %}
+                            {% endif %}
+                        </td>
+                        <td class="whitespace-nowrap tabular-nums">{{ user.createdAt|date('d.m.Y') }}</td>
+                        <td>
+                            {% embed 'admin/_row_menu.html.twig' with {menu_id: 'user-actions-' ~ user.id, menu_label: 'Действия: ' ~ user.name, user: user, is_self: is_self} only %}
+                                {% block actions %}
+                                    {% set token = csrf_token('user-access') %}
+                                    {% include 'admin/_menu_item.html.twig' with {label: 'Редактировать', href: path('admin_user_edit', {id: user.id})} only %}
+                                    {% if is_self %}
+                                        {% include 'admin/_menu_item.html.twig' with {label: 'Сменить пароль', href: path('admin_password')} only %}
+                                    {% else %}
+                                        <form method="post" action="{{ path('admin_user_reset_password', {id: user.id}) }}" onsubmit="return confirm('Выдать новый временный пароль? Прежний перестанет действовать.')">
+                                            <input type="hidden" name="_token" value="{{ token }}">
+                                            {% include 'admin/_menu_item.html.twig' with {label: 'Сбросить пароль'} only %}
+                                        </form>
+                                        {% if user.disabledAt %}
+                                            <form method="post" action="{{ path('admin_user_enable', {id: user.id}) }}">
+                                                <input type="hidden" name="_token" value="{{ token }}">
+                                                {% include 'admin/_menu_item.html.twig' with {label: 'Включить доступ'} only %}
+                                            </form>
+                                        {% else %}
+                                            <form method="post" action="{{ path('admin_user_disable', {id: user.id}) }}" onsubmit="return confirm('Отключить доступ? Открытая сессия этого пользователя закроется.')">
+                                                <input type="hidden" name="_token" value="{{ token }}">
+                                                {% include 'admin/_menu_item.html.twig' with {label: 'Отключить доступ', destructive: true} only %}
+                                            </form>
+                                        {% endif %}
+                                    {% endif %}
+                                {% endblock %}
+                            {% endembed %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+{% endblock %}

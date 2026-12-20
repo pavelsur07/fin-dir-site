@@ -7,7 +7,7 @@ const {createHash} = require('node:crypto');
 const {chromium} = require('playwright');
 
 const root = '/workspace/site/var/tests/admin-browser';
-const names = ['login', 'dashboard', 'posts', 'cases', 'leads', 'post-form', 'case-form', 'lead-card', 'settings-bitrix24'];
+const names = ['login', 'dashboard', 'posts', 'cases', 'leads', 'post-form', 'case-form', 'lead-card', 'settings-bitrix24', 'users', 'user-form', 'password'];
 const origin = 'http://127.0.0.1:8001';
 
 async function load(page, name) {

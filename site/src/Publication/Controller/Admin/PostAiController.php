@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-#[IsGranted('ROLE_ADMIN')]
+#[IsGranted('ROLE_EDITOR')]
 #[Route('/admin/posts/{id}/ai', name: 'admin_post_ai_', requirements: ['id' => '\d+', 'preparation' => '[a-zA-Z0-9_-]{1,128}', 'attempt' => '[a-zA-Z0-9_-]{1,128}'])]
 final class PostAiController extends AbstractController
 {
