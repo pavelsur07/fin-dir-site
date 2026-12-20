@@ -250,8 +250,33 @@ async function checkTextEditor(page, name, scale = 1) {
         'text/plain': 'Заголовок',
         'text/html': '<b id="docs-internal-guid-1" style="font-weight:normal"><h2 dir="ltr"><span style="color:#000">Заголовок</span></h2><p>Текст <span onclick="x()">абзаца</span><img src="https://example.com/a.png" alt="x"></p><script>window.pasted = 1</script></b>',
     });
+    await page.getByText(/Картинки из буфера не перенесены/).waitFor({state: 'visible'});
     assert.equal(await read(), '## Заголовок\n\nТекст абзаца');
     assert.equal(await page.evaluate(() => window.pasted), undefined);
+
+    // Word: список абзацами с mso-list, скрипт и обработчики не выполняются.
+    const point = (level, marker, text) => `<p class=MsoListParagraph style='mso-list:l0 level${level} lfo1'><![if !supportLists]><span style='mso-list:Ignore'>${marker}<span>&nbsp;&nbsp; </span></span><![endif]>${text}<o:p></o:p></p>`;
+    await write('');
+    await editor.click();
+    await paste({
+        'text/plain': 'Расходы',
+        'text/html': `<html><body><!--StartFragment--><h1><b>Расходы</b></h1>${point(1, '·', 'Аренда')}${point(2, 'o', 'Офис')}<p class=MsoNormal><o:p>&nbsp;</o:p></p><p class=MsoNormal onclick="window.pasted=1" style="color:red">Итого<img src=x onerror="window.pasted=1"></p><!--EndFragment--></body></html>`,
+    });
+    assert.equal(await read(), '## Расходы\n\n- Аренда\n  - Офис\n\nИтого');
+    assert.equal(await page.evaluate(() => window.pasted), undefined);
+
+    // Выноска: вид показан кнопкой и в тексте, повторное нажатие снимает её.
+    await write('Срок не продлевается.');
+    await editor.locator('p').first().click();
+    await button('calloutInfo').click();
+    assert.equal(await button('calloutInfo').getAttribute('aria-pressed'), 'true');
+    assert.equal(await button('quote').getAttribute('aria-pressed'), 'false');
+    await editor.locator('[data-editor-callout="calloutInfo"]').waitFor({state: 'visible'});
+    await checkPage(page, `${name} callout`);
+    assert.equal(await read(), '> **Важно**\n>\n> Срок не продлевается.');
+    await editor.locator('blockquote p').last().click();
+    await button('calloutInfo').click();
+    assert.equal(await read(), 'Срок не продлевается.');
 
     // Панель -- одна остановка Tab, внутри стрелки; из текста -- Alt+F10.
     await editor.click();
