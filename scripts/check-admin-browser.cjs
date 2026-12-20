@@ -134,6 +134,138 @@ async function checkMenu(page, name) {
     await menu.waitFor({state: 'hidden'});
 }
 
+// Визуальный редактор: текст не меняется без правки, Markdown остаётся источником данных.
+async function checkTextEditor(page, name, scale = 1) {
+    const body = page.locator('textarea[name="post[body]"]');
+    const mode = value => page.locator(`[data-editor-mode="${value}"]`);
+    const button = command => page.locator(`[data-editor-command="${command}"]`);
+    const editor = page.locator('[data-editor-root] .ProseMirror');
+    const dirty = page.locator('[data-admin-dirty]');
+    const save = () => page.locator('form[data-admin-post-form]').dispatchEvent('submit');
+    const paste = (types) => editor.evaluate((element, data) => {
+        const transfer = new DataTransfer();
+        Object.entries(data).forEach(([type, value]) => transfer.setData(type, value));
+        element.dispatchEvent(new ClipboardEvent('paste', {clipboardData: transfer, bubbles: true, cancelable: true}));
+    }, types);
+    const write = async text => {
+        await mode('markdown').click();
+        await body.fill(text);
+        await mode('visual').click();
+    };
+    const read = async () => {
+        await mode('markdown').click();
+        const text = await body.inputValue();
+        await mode('visual').click();
+        return text;
+    };
+
+    await page.locator('#post-tab-body').click();
+    await editor.waitFor({state: 'visible'});
+    assert.equal(await body.isVisible(), false);
+    assert.equal(await mode('visual').getAttribute('aria-pressed'), 'true');
+    const initial = await body.inputValue();
+    assert.equal(await read(), initial, `${name}: opening keeps the text`);
+    assert.equal(await dirty.isVisible(), false, `${name}: switching modes is not an edit`);
+    await checkPage(page, `${name} editor`);
+    await checkControlScale(page, `${name} editor`, scale);
+
+    // Нетронутый текст сохраняет запись автора, включая невыровненную таблицу и "*".
+    const source = '## Раздел\n\nФормула: a * b\n\n|Статья|Сумма|\n|---|---:|\n|Аренда|100|\n|Налоги|20|';
+    await write(source);
+    assert.equal(await editor.locator('h2').textContent(), 'Раздел');
+    assert.equal(await editor.locator('table tr').count(), 3);
+    assert.equal(await read(), source, `${name}: untouched text`);
+    await checkPage(page, `${name} editor table`);
+
+    // Действия с таблицей доступны только внутри неё, строка заголовков защищена.
+    await editor.locator('h2').click();
+    assert.equal(await page.locator('[data-editor-table-tools]').isVisible(), false);
+    assert.equal(await button('h2').getAttribute('aria-pressed'), 'true');
+    await editor.locator('th').first().click();
+    await page.locator('[data-editor-table-tools]').waitFor({state: 'visible'});
+    assert.equal(await button('rowDelete').isDisabled(), true);
+    assert.equal(await button('open-table').isDisabled(), true);
+    await checkPage(page, `${name} table tools`);
+    for (const box of await page.locator('[data-editor-toolbar] button:visible').evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()))) {
+        assert.ok(box.height >= 35 * scale && box.width >= 35 * scale, `${name}: toolbar target ${JSON.stringify(box)}`);
+    }
+    await editor.locator('td', {hasText: 'Налоги'}).click();
+    await button('rowUp').click();
+    await button('rowAfter').click();
+    await button('rowDelete').click();
+    assert.equal(await read(), '## Раздел\n\nФормула: a \\* b\n\n| Статья | Сумма |\n| - | -: |\n| | |\n| Аренда | 100 |');
+    assert.equal(await dirty.isVisible(), true);
+
+    // Правка сразу после ввода попадает в отправляемую форму.
+    await write('Текст');
+    await editor.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(' дальше');
+    await save();
+    assert.equal(await body.inputValue(), 'Текст дальше', `${name}: submit flushes the editor`);
+    assert.equal(await dirty.evaluate(() => {
+        const event = new Event('beforeunload', {cancelable: true});
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+    }), false, `${name}: no leave warning after submit`);
+
+    // Форматирование, ссылка и вставка таблицы.
+    await write('Отчёт');
+    await editor.locator('p').first().dblclick();
+    await button('bold').click();
+    await button('open-link').click();
+    await page.locator('[data-editor-link]').fill('не адрес');
+    await page.keyboard.press('Enter');
+    await page.locator('[data-editor-link-error]').waitFor({state: 'visible'});
+    await checkPage(page, `${name} link panel`);
+    await page.locator('[data-editor-link]').fill('vashfindir.ru/gazeta');
+    await page.keyboard.press('Enter');
+    assert.equal(await read(), '**[Отчёт](https://vashfindir.ru/gazeta)**');
+    await write('Начало');
+    await editor.click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Enter');
+    await button('open-table').click();
+    await page.locator('[data-editor-columns]').fill('2');
+    await page.locator('[data-editor-rows]').fill('2');
+    await page.locator('[data-editor-apply="table"]').click();
+    await page.keyboard.type('Статья');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('Сумма');
+    await button('alignRight').click();
+    assert.match(await read(), /^Начало\n\n\| Статья \| Сумма \|\n\| :?-+ \| -+: \|\n\| +\| +\|$/);
+
+    // Excel и Google Sheets: таблица без <th>, объединённые ячейки, картинка и стили.
+    await write('');
+    await editor.click();
+    await paste({
+        'text/plain': 'Месяц\tВыручка\nМарт\t100',
+        'text/html': '<html><head><style>td{color:red}</style></head><body><!--StartFragment--><table><colgroup><col width="64"></colgroup><tr><td class="xl65" style="font-weight:700">Месяц</td><td>Выручка</td></tr><tr><td>Март</td><td align="right">100</td></tr></table><!--EndFragment--></body></html>',
+    });
+    const sheet = await read();
+    assert.match(sheet, /^\| \**Месяц\** \| Выручка \|\n\| [:-]+ \| [:-]+ \|\n\| Март \| 100 \|$/, `${name}: ${sheet}`);
+    await write('');
+    await editor.click();
+    await paste({
+        'text/plain': 'Заголовок',
+        'text/html': '<b id="docs-internal-guid-1" style="font-weight:normal"><h2 dir="ltr"><span style="color:#000">Заголовок</span></h2><p>Текст <span onclick="x()">абзаца</span><img src="https://example.com/a.png" alt="x"></p><script>window.pasted = 1</script></b>',
+    });
+    assert.equal(await read(), '## Заголовок\n\nТекст абзаца');
+    assert.equal(await page.evaluate(() => window.pasted), undefined);
+
+    // Панель -- одна остановка Tab, внутри стрелки; из текста -- Alt+F10.
+    await editor.click();
+    await page.keyboard.press('Alt+F10');
+    const first = await page.evaluate(() => document.activeElement.dataset.editorCommand);
+    await page.keyboard.press('ArrowRight');
+    assert.notEqual(await page.evaluate(() => document.activeElement.dataset.editorCommand), first);
+
+    // Остальные проверки формы работают с полем напрямую.
+    await mode('markdown').click();
+    await body.fill(initial);
+    await save();
+}
+
 async function checkPostAssistant(page, viewport, scale = 1) {
     const body = page.locator('textarea[name="post[body]"]');
     const text = 'Актуальный текст статьи для подготовки';
@@ -199,6 +331,7 @@ async function checkPostAssistant(page, viewport, scale = 1) {
         }
     });
     await page.locator('#post-tab-body').click();
+    await page.locator('[data-editor-mode="markdown"]').click();
     await body.fill(text);
     await page.locator('#post-tab-ai').click();
     await page.locator('[data-ai-prepare] button').click();
@@ -288,6 +421,7 @@ async function checkPostAssistant(page, viewport, scale = 1) {
         await page.locator('form[data-admin-post-form]').dispatchEvent('submit');
         await load(page, 'post-form');
         await page.locator('#post-tab-body').click();
+        await page.locator('[data-editor-mode="markdown"]').click();
         await page.locator('textarea[name="post[body]"]').fill(text);
         await page.locator('#post-tab-ai').click();
         await page.locator('[data-ai-attempt-id="2"] [data-ai-use-cover] button').waitFor({state: 'visible'});
@@ -330,6 +464,7 @@ async function checkPostAssistant(page, viewport, scale = 1) {
                     await checkMenu(page, `${name} ${viewport.width}x${viewport.height}`);
                 }
                 if (name === 'post-form') {
+                    await checkTextEditor(page, `${viewport.width}x${viewport.height}`);
                     await checkPostAssistant(page, viewport);
                     await page.locator('[role="tab"]').first().focus();
                     await page.keyboard.press('End');
@@ -415,6 +550,7 @@ async function checkPostAssistant(page, viewport, scale = 1) {
             await checkPage(enlargedPage, name);
             await checkControlScale(enlargedPage, name, 2);
             if (name === 'post-form') {
+                await checkTextEditor(enlargedPage, 'text 200%', 2);
                 await checkPostAssistant(enlargedPage, {width: 375}, 2);
                 await enlargedPage.locator('form[data-admin-post-form]').dispatchEvent('submit');
             }
@@ -457,7 +593,21 @@ async function checkPostAssistant(page, viewport, scale = 1) {
             }
             await fallback.close();
         }
-        console.log(`Admin browser: ${checks} page/viewport checks passed; menus, keyboard, isolation, tabs, low screen, no-JS fallback.`);
+        // Движок редактора не загрузился: остаётся поле Markdown с объяснением.
+        const offline = await browser.newContext({viewport: {width: 375, height: 900}});
+        const offlinePage = await offline.newPage();
+        await offlinePage.route('**/__admin_fixture/*', route => route.fulfill({
+            contentType: 'text/html', body: fs.readFileSync(`${root}/post-form.html`, 'utf8'),
+        }));
+        await offlinePage.route('**/markdown-editor.js*', route => route.abort());
+        await load(offlinePage, 'post-form');
+        await offlinePage.locator('#post-tab-body').click();
+        assert.equal(await offlinePage.locator('textarea[name="post[body]"]').isVisible(), true);
+        assert.equal(await offlinePage.locator('[data-editor-message]').isVisible(), true);
+        assert.equal(await offlinePage.locator('[data-editor-modes]').isVisible(), false);
+        await offline.close();
+
+        console.log(`Admin browser: ${checks} page/viewport checks passed; menus, keyboard, isolation, tabs, low screen, no-JS fallback, text editor.`);
     } finally {
         await browser.close();
     }

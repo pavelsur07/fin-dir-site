@@ -97,9 +97,31 @@ Checkbox/radio визуально 20px, связанный label обеспеч�
 семантическим цветом ошибки. Проверять увеличение текста до 200% без обрезания
 и потери действий.
 
+## Визуальный редактор статьи
+
+Поле «Текст» статьи имеет режимы «Визуально» и «Markdown». В базе, в форме и у
+ИИ-помощника хранится только Markdown; визуальный режим пишет его в ту же textarea.
+Открытие статьи и переключение режимов не меняют текст: нормализованная запись
+попадает в поле только после настоящей правки.
+
+Движок — Milkdown, единственная npm-зависимость Admin: исходники и
+`package-lock.json` в `site/assets/editor/`, собранный файл
+`site/assets/vendor/admin/markdown-editor.js` хранится в git и вручную не
+редактируется. Он не знает об оформлении; панель — `admin/posts/_text_editor.html.twig`
+и `post-visual-editor.js`, вид текста — `.admin-editor` по образцу
+`MarkdownRenderer::addTailwindClasses()`. Node в production и CDN не используются.
+
+Кнопки добавлять только для того, что выводит `MarkdownRenderer`. Новый элемент
+разметки добавить в `site/assets/editor/test/fixtures/`: HTML сайта до и после
+редактора обязан совпадать (`MarkdownEditorFixturesTest`). Если движок не
+загрузился или JS выключен, остаётся поле Markdown.
+
 ## Сборка и проверка
 
 - `make admin-assets` — сборка только Admin; `make admin-assets-watch` — watch.
+- `make admin-editor` — движок визуального редактора статей, `make admin-editor-check` —
+  его тесты, `npm audit` и проверка свежести. Нужна сеть; запускать после правки
+  `site/assets/editor/` и обновления версий.
 - `make admin-asset-version` — хеш admin bundle, значение переносится в
   `admin_asset_version` в `site/templates/admin/layout.html.twig`.
 - `make admin-assets-check` — проверка свежести только Admin.

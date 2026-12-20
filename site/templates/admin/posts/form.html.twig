@@ -5,6 +5,8 @@
 {% block javascripts %}
     <script src="/assets/admin/tabs.js?v={{ admin_asset_version }}" defer></script>
     <script src="/assets/admin/post-editor.js?v={{ admin_asset_version }}" defer></script>
+    <script src="/assets/admin/markdown-editor.js?v={{ admin_asset_version }}" defer></script>
+    <script src="/assets/admin/post-visual-editor.js?v={{ admin_asset_version }}" defer></script>
 {% endblock %}
 
 {% block body %}
@@ -115,6 +117,8 @@
                                     <button class="admin-link min-h-control-touch justify-self-start type-t6" type="button" data-admin-cover-reset>Сбросить кадрирование</button>
                                 </div>
                             </div>
+                        {% elseif field.vars.name == 'body' %}
+                            {% include 'admin/posts/_text_editor.html.twig' with {field: field} only %}
                         {% else %}
                             {{ form_label(field) }}
                             {{ form_widget(field, {attr: field.vars.attr|merge({class: 'admin-field w-full'})}) }}
