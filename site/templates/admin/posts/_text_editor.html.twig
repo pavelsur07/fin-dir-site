@@ -4,13 +4,51 @@
 <div data-admin-visual-editor>
     <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
         {{ form_label(field, null, {label_attr: {id: field.vars.id ~ '_label'}}) }}
+        <div class="flex flex-wrap items-center gap-2">
+        <button type="button" class="admin-link min-h-control-touch px-2 type-t6" data-editor-image-open hidden>Вставить картинку</button>
         <div class="inline-flex rounded-md border border-border-strong p-1" role="group" aria-label="Режим редактора" data-editor-modes hidden>
             {% for mode, label in {visual: 'Визуально', markdown: 'Markdown'} %}
                 <button type="button" class="min-h-control-sm rounded-xs px-3 type-t6 font-semibold text-fg-secondary hover:text-fg focus-visible:shadow-focus aria-pressed:bg-navy-900 aria-pressed:text-white" data-editor-mode="{{ mode }}" aria-pressed="{{ mode == 'markdown' ? 'true' : 'false' }}">{{ label }}</button>
             {% endfor %}
         </div>
+        </div>
     </div>
     <p class="mb-2 rounded-md border border-warning-border bg-warning-bg px-3 py-2 type-t6 text-warning" role="status" data-editor-message hidden></p>
+
+    {# Картинки принадлежат статье: у новой статьи адреса загрузки ещё нет. Поля без name в форму не попадают. #}
+    <div class="mb-2 space-y-3 rounded-md border border-border-strong bg-surface-muted p-3" role="group" aria-label="Картинка" data-editor-images{% if post %} data-url="{{ path('admin_post_image_list', {id: post.id}) }}" data-token="{{ csrf_token('post-image-' ~ post.id) }}"{% endif %} hidden>
+        <div class="space-y-3" data-image-source>
+            <div>
+                <label for="{{ field.vars.id }}_image_file">Файл JPEG, PNG или WebP до 12 МБ</label>
+                <input class="admin-field w-full" id="{{ field.vars.id }}_image_file" type="file" accept="image/jpeg,image/png,image/webp" data-image-file>
+            </div>
+            <details data-image-gallery hidden>
+                <summary class="min-h-control-sm cursor-pointer type-t6 font-semibold">Картинки статьи: <span data-image-count></span></summary>
+                <ul class="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4" data-image-list></ul>
+            </details>
+            <template data-image-item>
+                <li class="min-w-0 rounded-md border border-border-subtle bg-white p-1">
+                    <button type="button" class="block w-full rounded-xs focus-visible:shadow-focus aria-pressed:bg-info-bg aria-pressed:shadow-focus" aria-pressed="false" data-image-choose><img class="aspect-video w-full object-contain" loading="lazy"></button>
+                    <button type="button" class="admin-link min-h-control-sm px-2 type-t6" data-image-delete>Удалить</button>
+                </li>
+            </template>
+        </div>
+        <div>
+            <label for="{{ field.vars.id }}_image_alt">Описание: что изображено</label>
+            <input class="admin-field w-full" id="{{ field.vars.id }}_image_alt" type="text" maxlength="160" autocomplete="off" aria-describedby="{{ field.vars.id }}_image_error" data-image-alt>
+        </div>
+        <div>
+            <label for="{{ field.vars.id }}_image_caption">Подпись под картинкой (необязательно)</label>
+            <input class="admin-field w-full" id="{{ field.vars.id }}_image_caption" type="text" maxlength="200" autocomplete="off" data-image-caption>
+        </div>
+        <p class="type-t6 text-fg-secondary" data-image-consent>Фото людей публикуйте только с их письменного согласия. На снимках отчётов не должно быть данных клиентов.</p>
+        <p class="type-t6 text-error" id="{{ field.vars.id }}_image_error" role="alert" data-image-error hidden></p>
+        <p class="type-t6 text-fg-secondary" role="status" data-image-status hidden></p>
+        <div class="flex flex-wrap gap-2">
+            <button type="button" class="admin-link min-h-control-touch px-2 type-t6 font-semibold" data-image-submit>Вставить</button>
+            <button type="button" class="admin-link min-h-control-touch px-2 type-t6" data-image-cancel>Отмена</button>
+        </div>
+    </div>
 
     <div class="rounded-md border border-border-strong bg-white" data-editor-visual hidden>
         <div class="flex gap-1 overflow-x-auto border-b border-border-subtle p-1 md:flex-wrap" role="toolbar" aria-label="Форматирование текста" aria-controls="{{ field.vars.id }}_visual" data-editor-toolbar>
@@ -24,6 +62,7 @@
             {% include button with {command: 'orderedList', state: 'orderedList', label: 'Нумерованный список', icon: 'list-ordered'} only %}
             {% include button with {command: 'quote', state: 'quote', label: 'Цитата', icon: 'text-quote'} only %}
             {% include button with {command: 'open-table', label: 'Вставить таблицу', icon: 'table'} only %}
+            {% include button with {command: 'open-image', state: 'image', label: 'Картинка', icon: 'image'} only %}
             {% include button with {command: 'undo', label: 'Отменить', title: 'Отменить (Ctrl+Z)', icon: 'undo-2'} only %}
             {% include button with {command: 'redo', label: 'Вернуть', title: 'Вернуть (Ctrl+Shift+Z)', icon: 'redo-2'} only %}
         </div>

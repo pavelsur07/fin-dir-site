@@ -20,6 +20,7 @@ use League\CommonMark\Extension\GithubFlavoredMarkdownExtension;
 use League\CommonMark\Extension\HeadingPermalink\HeadingPermalinkExtension;
 use League\CommonMark\MarkdownConverter;
 use League\CommonMark\Node\Block\Paragraph;
+use League\CommonMark\Node\Inline\Newline;
 use League\CommonMark\Node\Inline\Text;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Node\NodeIterator;
@@ -67,9 +68,12 @@ final class MarkdownRenderer
     ];
     private const string TABLE_CLASS = 'w-full min-w-table border-collapse text-left tabular-nums type-t6';
 
+    // Колонка статьи -- до 800px, как у обложки.
+    private const string IMAGE_SIZES = '(min-width: 848px) 800px, 100vw';
+
     private readonly MarkdownConverter $converter;
     /** @var array<string,string> */ private array $linkMap = [];
-    /** @var array<string,array{url:string,width:int,height:int,viewer?:bool}> */ private array $imageMap = [];
+    /** @var array<string,array{url:string,width:int,height:int,viewer?:bool,figure?:bool,srcset?:string}> */ private array $imageMap = [];
     private bool $suppressDoc = false;
 
     public function __construct()
@@ -100,6 +104,7 @@ final class MarkdownRenderer
         $environment->addExtension(new GithubFlavoredMarkdownExtension());
         $environment->addExtension(new HeadingPermalinkExtension());
         $environment->addExtension(new ExternalLinkExtension());
+        $environment->addRenderer(MarkdownFigure::class, new MarkdownFigureRenderer());
         // H1 страницы -- заголовок статьи: "# " в тексте становится h2.
         // Приоритет выше HeadingPermalink, чтобы id получили уже понижённые заголовки.
         $environment->addEventListener(DocumentParsedEvent::class, function (DocumentParsedEvent $event): void {
@@ -128,12 +133,20 @@ final class MarkdownRenderer
                 $projection = $nested ? null : ($this->imageMap[$url] ?? null);
                 if (null !== $projection) {
                     $image->setUrl($projection['url']);
-                    $image->data->set('attributes', [
+                    $attributes = [
                         'width' => (string) $projection['width'],
                         'height' => (string) $projection['height'],
                         'loading' => 'lazy',
                         'class' => 'max-w-full h-auto',
-                    ]);
+                    ];
+                    if (isset($projection['srcset'])) {
+                        $attributes['srcset'] = $projection['srcset'];
+                        $attributes['sizes'] = self::IMAGE_SIZES;
+                    }
+                    if ($projection['figure'] ?? false) {
+                        $this->wrapInFigure($image);
+                    }
+                    $image->data->set('attributes', $attributes);
                     $viewer = $projection['viewer'] ?? false;
                     $label = $viewer ? 'Увеличить снимок' : 'Открыть снимок в полном размере';
                     $link = new Link($projection['url'], null === $parentLink ? null : $label);
@@ -178,6 +191,26 @@ final class MarkdownRenderer
         $this->converter = new MarkdownConverter($environment);
     }
 
+    /** Картинка -- весь абзац: заменяем его на figure, title становится видимой подписью. */
+    private function wrapInFigure(Image $image): void
+    {
+        $paragraph = $image->parent();
+        if (!$paragraph instanceof Paragraph) {
+            return;
+        }
+        foreach ($paragraph->children() as $child) {
+            // Метка выноски, вынесенная из абзаца, оставляет перед картинкой перенос строки.
+            $blank = $child instanceof Newline || ($child instanceof Text && '' === trim($child->getLiteral()));
+            if ($child !== $image && !$blank) {
+                return;
+            }
+        }
+        $figure = new MarkdownFigure(trim($image->getTitle() ?? ''));
+        $image->setTitle(null);
+        $paragraph->replaceWith($figure);
+        $figure->appendChild($image);
+    }
+
     /**
      * @template T of Node
      *
@@ -197,7 +230,7 @@ final class MarkdownRenderer
     }
 
     /** @param array<string,string> $linkMap
-     * @param array<string,array{url:string,width:int,height:int,viewer?:bool}> $imageMap */
+     * @param array<string,array{url:string,width:int,height:int,viewer?:bool,figure?:bool,srcset?:string}> $imageMap */
     public function renderArticle(string $markdown, array $linkMap = [], array $imageMap = []): RenderedArticle
     {
         $result = $this->convert($markdown, $linkMap, true, $imageMap);
@@ -216,7 +249,7 @@ final class MarkdownRenderer
     }
 
     /** @param array<string,string> $linkMap
-     * @param array<string,array{url:string,width:int,height:int,viewer?:bool}> $imageMap */
+     * @param array<string,array{url:string,width:int,height:int,viewer?:bool,figure?:bool,srcset?:string}> $imageMap */
     public function convert(string $markdown, array $linkMap = [], bool $suppressDoc = false, array $imageMap = []): \League\CommonMark\Output\RenderedContentInterface
     {
         $this->linkMap = $linkMap;

@@ -266,6 +266,207 @@ async function checkTextEditor(page, name, scale = 1) {
     await save();
 }
 
+// Картинки статьи: загрузка, вставка в обоих режимах, правка описания, удаление.
+async function checkPostImages(page, name, scale = 1) {
+    const body = page.locator('textarea[name="post[body]"]');
+    const mode = value => page.locator(`[data-editor-mode="${value}"]`);
+    const editor = page.locator('[data-editor-root] .ProseMirror');
+    const panel = page.locator('[data-editor-images]');
+    const id = number => String(number).repeat(32);
+    const item = number => ({id: id(number), reference: `post-image:${id(number)}`, url: `/uploads/posts/${id(number)}.webp`, thumbnail: `/uploads/posts/${id(number)}-480.webp`, width: 1600, height: 800});
+    const png = Buffer.from(await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 40;
+        canvas.height = 20;
+        return canvas.toDataURL('image/png').split(',')[1];
+    }), 'base64');
+    const calls = [];
+    let reject = true;
+    let failList = false;
+    let hold = null;
+    await page.route('**/uploads/posts/*', route => route.fulfill({contentType: 'image/png', body: png}));
+    await page.route(/\/admin\/posts\/\d+\/images(?:\/.*)?$/, async route => {
+        const path = new URL(route.request().url()).pathname;
+        calls.push(`${route.request().method()} ${path.split('/').slice(4).join('/')}`);
+        if (route.request().method() === 'GET') return failList ? route.fulfill({status: 500, body: ''}) : route.fulfill({json: {items: [item(1)]}});
+        if (path.endsWith('/delete')) return route.fulfill({json: {}});
+        if (reject) {
+            reject = false;
+            return route.fulfill({status: 422, json: {message: 'Не удалось обработать файл.'}});
+        }
+        if (hold) await hold;
+        return route.fulfill({status: 201, json: item(2)});
+    });
+    await load(page, 'post-form');
+    await page.locator('#post-tab-body').click();
+    await editor.waitFor({state: 'visible'});
+
+    // Визуальный режим: без описания не загружаем, ошибка сервера видна, повтор вставляет.
+    await mode('markdown').click();
+    await body.fill('Первый абзац');
+    await mode('visual').click();
+    await editor.locator('p').first().click();
+    await page.locator('[data-editor-command="open-image"]').click();
+    await panel.waitFor({state: 'visible'});
+    await checkPage(page, `${name} image panel`);
+    await checkControlScale(page, `${name} image panel`, scale);
+    await page.locator('[data-image-submit]').click();
+    assert.match(await page.locator('[data-image-error]').textContent(), /Выберите файл/);
+    await page.locator('[data-image-file]').setInputFiles({name: 'report.png', mimeType: 'image/png', buffer: png});
+    await page.locator('[data-image-submit]').click();
+    assert.match(await page.locator('[data-image-error]').textContent(), /Опишите/);
+    assert.deepEqual(calls, ['GET images']);
+    await page.locator('[data-image-alt]').fill('Отчёт');
+    await page.locator('[data-image-submit]').click();
+    await page.getByText('Не удалось обработать файл.').waitFor({state: 'visible'});
+    await page.locator('[data-image-caption]').fill('Данные условные');
+    await page.keyboard.press('Enter');
+    await panel.waitFor({state: 'hidden'});
+    assert.deepEqual(calls.slice(1), ['POST images', 'POST images']);
+    await page.keyboard.type('Дальше');
+    const image = editor.locator('[data-editor-image] img');
+    assert.equal(await image.getAttribute('src'), item(2).url);
+    await checkPage(page, `${name} image in text`);
+
+    // Описание выделенной картинки.
+    await image.click();
+    await page.locator('[data-editor-command="open-image"][aria-pressed="true"]').click();
+    assert.equal(await page.locator('[data-image-alt]').inputValue(), 'Отчёт');
+    assert.equal(await page.locator('[data-image-source]').isVisible(), false);
+    await page.locator('[data-image-alt]').fill('Отчёт ДДС');
+    await page.locator('[data-image-submit]').click();
+    await mode('markdown').click();
+    assert.equal(await body.inputValue(), `Первый абзац\n\n![Отчёт ДДС](post-image:${id(2)} "Данные условные")\n\nДальше`);
+
+    // Режим Markdown: картинка из списка, спецсимволы описания экранируются.
+    await body.fill('Начало конец');
+    await body.evaluate(element => element.setSelectionRange(6, 6));
+    await page.locator('[data-editor-image-open]').click();
+    await page.locator('[data-image-gallery] summary').click();
+    await checkPage(page, `${name} image gallery`);
+    await page.locator('[data-image-choose]').nth(1).click();
+    await page.locator('[data-image-alt]').fill('План [1]');
+    await page.locator('[data-image-submit]').click();
+    assert.equal(await body.inputValue(), `Начало\n\n![План \\[1\\]](post-image:${id(1)})\n\nконец`);
+
+    // Используемую картинку удалить нельзя, лишнюю -- можно после подтверждения.
+    await page.locator('[data-editor-image-open]').click();
+    const deleteButton = page.locator('[data-image-delete]');
+    if (!await deleteButton.first().isVisible()) await page.locator('[data-image-gallery] summary').click();
+    await deleteButton.nth(1).click();
+    assert.match(await page.locator('[data-image-error]').textContent(), /есть в тексте/);
+    page.once('dialog', dialog => dialog.accept());
+    await deleteButton.nth(0).click();
+    await page.getByText('Картинка удалена.').waitFor({state: 'visible'});
+    assert.equal(calls.at(-1), `POST images/${id(2)}/delete`);
+    assert.equal(await deleteButton.count(), 1);
+    await page.locator('[data-image-cancel]').click();
+
+    // Снимок из буфера открывает ту же панель в обоих режимах.
+    for (const [value, target] of [['markdown', body], ['visual', editor]]) {
+        await mode(value).click();
+        await target.evaluate((element, bytes) => {
+            const transfer = new DataTransfer();
+            transfer.items.add(new File([new Uint8Array(bytes)], 'image.png', {type: 'image/png'}));
+            element.dispatchEvent(new ClipboardEvent('paste', {clipboardData: transfer, bubbles: true, cancelable: true}));
+        }, [...png]);
+        await panel.waitFor({state: 'visible'});
+        assert.match(await page.locator('[data-image-status]').textContent(), /image\.png/);
+        await page.keyboard.press('Escape');
+        assert.equal(await panel.isVisible(), false);
+    }
+
+    const dropFile = (target, position) => target.evaluate((element, {bytes, x, y}) => {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([new Uint8Array(bytes)], 'drop.png', {type: 'image/png'}));
+        element.dispatchEvent(new DragEvent('drop', {dataTransfer: transfer, clientX: x, clientY: y, bubbles: true, cancelable: true}));
+    }, {bytes: [...png], ...position});
+    const insert = async alt => {
+        await page.locator('[data-image-alt]').fill(alt);
+        await page.locator('[data-image-submit]').click();
+        await panel.waitFor({state: 'hidden'});
+    };
+    const text = async value => {
+        await mode('markdown').click();
+        await body.fill(value);
+        await mode('visual').click();
+    };
+    const saved = async () => {
+        await mode('markdown').click();
+        return body.inputValue();
+    };
+
+    // Отпущенный файл встаёт под абзац, на который его перетащили, а не к прежнему курсору.
+    await text('Один\n\nДва\n\nТри');
+    await editor.locator('p').first().click();
+    await editor.locator('p').nth(1).scrollIntoViewIfNeeded();
+    const box = await editor.locator('p').nth(1).boundingBox();
+    await dropFile(editor.locator('p').nth(1), {x: box.x + 5, y: box.y + box.height / 2});
+    await insert('Новая');
+    assert.equal(await saved(), `Один\n\nДва\n\n![Новая](post-image:${id(2)})\n\nТри`);
+
+    // Выделение ушло на другую картинку: описание получает та, для которой открыли панель.
+    await text(`![Первая](post-image:${id(1)})\n\nТекст\n\n![Вторая](post-image:${id(1)})`);
+    await image.first().click();
+    await page.locator('[data-editor-command="open-image"][aria-pressed="true"]').click();
+    await image.nth(1).click();
+    await insert('Исправлена');
+    assert.equal(await saved(), `![Исправлена](post-image:${id(1)})\n\nТекст\n\n![Вторая](post-image:${id(1)})`);
+
+    // Перетаскивание картинки внутри текста -- перенос, а не новая загрузка.
+    await text(`![Первая](post-image:${id(1)})\n\nСередина\n\nКонец`);
+    await image.first().scrollIntoViewIfNeeded();
+    await image.first().dragTo(editor.locator('p', {hasText: 'Конец'}));
+    assert.equal(await panel.isVisible(), false);
+    const moved = await saved();
+    assert.equal(moved.split('post-image:').length, 2, moved);
+    // На низком экране картинка и место назначения не видны одновременно: мышью их не соединить.
+    if (page.viewportSize().height > 400) assert.ok(moved.indexOf('post-image:') > moved.indexOf('Середина'), moved);
+
+    // Закрытая во время загрузки панель не подменяет файл, выбранный после повторного открытия.
+    await text('Текст');
+    let release;
+    hold = new Promise(resolve => { release = resolve; });
+    await editor.locator('p').first().click();
+    await page.locator('[data-editor-command="open-image"]').click();
+    await page.locator('[data-image-file]').setInputFiles({name: 'a.png', mimeType: 'image/png', buffer: png});
+    await page.locator('[data-image-alt]').fill('A');
+    await page.locator('[data-image-submit]').click();
+    await page.locator('[data-image-cancel]').click();
+    await page.locator('[data-editor-command="open-image"]').click();
+    await page.locator('[data-image-file]').setInputFiles({name: 'b.png', mimeType: 'image/png', buffer: png});
+    const submitImage = page.locator('[data-image-submit]');
+    assert.equal(await submitImage.isDisabled(), true);
+    release();
+    hold = null;
+    await page.waitForFunction(() => !document.querySelector('[data-image-submit]').disabled);
+    assert.match(await page.locator('[data-image-status]').textContent(), /b\.png/);
+    assert.equal(await page.locator('[data-image-choose][aria-pressed="true"]').count(), 0);
+    await page.locator('[data-image-cancel]').click();
+
+    // Список не загрузился: текст цел, причина видна, повтор возвращает картинки.
+    await text(`![Первая](post-image:${id(1)})`);
+    await mode('markdown').click();
+    const source = await body.inputValue();
+    await page.locator('form[data-admin-post-form]').dispatchEvent('submit');
+    failList = true;
+    await load(page, 'post-form');
+    await page.locator('#post-tab-body').click();
+    await editor.waitFor({state: 'visible'});
+    await page.getByText(/Картинки статьи не загрузились/).waitFor({state: 'visible'});
+    await text(source);
+    await editor.getByText('Картинка не найдена: Первая').waitFor({state: 'visible'});
+    failList = false;
+    await editor.locator('p').last().click();
+    await page.locator('[data-editor-command="open-image"]').click();
+    await image.first().waitFor({state: 'visible'});
+    await page.locator('[data-image-cancel]').click();
+    assert.equal(await saved(), source);
+
+    await page.locator('form[data-admin-post-form]').dispatchEvent('submit');
+    await load(page, 'post-form');
+}
+
 async function checkPostAssistant(page, viewport, scale = 1) {
     const body = page.locator('textarea[name="post[body]"]');
     const text = 'Актуальный текст статьи для подготовки';
@@ -465,6 +666,7 @@ async function checkPostAssistant(page, viewport, scale = 1) {
                 }
                 if (name === 'post-form') {
                     await checkTextEditor(page, `${viewport.width}x${viewport.height}`);
+                    await checkPostImages(page, `${viewport.width}x${viewport.height}`);
                     await checkPostAssistant(page, viewport);
                     await page.locator('[role="tab"]').first().focus();
                     await page.keyboard.press('End');
@@ -551,6 +753,8 @@ async function checkPostAssistant(page, viewport, scale = 1) {
             await checkControlScale(enlargedPage, name, 2);
             if (name === 'post-form') {
                 await checkTextEditor(enlargedPage, 'text 200%', 2);
+                await checkPostImages(enlargedPage, 'text 200%');
+                await enlargedPage.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
                 await checkPostAssistant(enlargedPage, {width: 375}, 2);
                 await enlargedPage.locator('form[data-admin-post-form]').dispatchEvent('submit');
             }

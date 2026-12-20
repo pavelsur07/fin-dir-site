@@ -84,6 +84,8 @@
         refresh.addEventListener('click', async () => {
             const body = new FormData();
             body.append('_token', refresh.dataset.token || '');
+            // Картинки выводятся только у своей статьи.
+            body.append('post', refresh.dataset.post || '');
             body.append('body', field('body') instanceof HTMLTextAreaElement ? field('body').value : '');
             refresh.disabled = true;
             output.setAttribute('aria-busy', 'true');
