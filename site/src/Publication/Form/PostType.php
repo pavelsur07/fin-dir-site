@@ -61,7 +61,7 @@ final class PostType extends AbstractType
                 'help' => 'На главной 4 статьи: сначала отмеченные, затем свежие с обложкой.',
             ])
             ->add('body', TextareaType::class, [
-                'label' => 'Текст (Markdown)',
+                'label' => 'Текст',
                 'empty_data' => '',
                 'attr' => ['rows' => 24],
             ])

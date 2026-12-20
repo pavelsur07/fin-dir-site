@@ -1,0 +1,79 @@
+{# Поле «Текст»: визуальный режим и Markdown. Источник данных -- textarea, в базу уходит Markdown.
+   Без JS видно только поле. Скрипт post-visual-editor.js показывает переключатель и панель. #}
+{% set button = 'admin/posts/_editor_button.html.twig' %}
+<div data-admin-visual-editor>
+    <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+        {{ form_label(field, null, {label_attr: {id: field.vars.id ~ '_label'}}) }}
+        <div class="inline-flex rounded-md border border-border-strong p-1" role="group" aria-label="Режим редактора" data-editor-modes hidden>
+            {% for mode, label in {visual: 'Визуально', markdown: 'Markdown'} %}
+                <button type="button" class="min-h-control-sm rounded-xs px-3 type-t6 font-semibold text-fg-secondary hover:text-fg focus-visible:shadow-focus aria-pressed:bg-navy-900 aria-pressed:text-white" data-editor-mode="{{ mode }}" aria-pressed="{{ mode == 'markdown' ? 'true' : 'false' }}">{{ label }}</button>
+            {% endfor %}
+        </div>
+    </div>
+    <p class="mb-2 rounded-md border border-warning-border bg-warning-bg px-3 py-2 type-t6 text-warning" role="status" data-editor-message hidden></p>
+
+    <div class="rounded-md border border-border-strong bg-white" data-editor-visual hidden>
+        <div class="flex gap-1 overflow-x-auto border-b border-border-subtle p-1 md:flex-wrap" role="toolbar" aria-label="Форматирование текста" aria-controls="{{ field.vars.id }}_visual" data-editor-toolbar>
+            {% include button with {command: 'paragraph', state: 'paragraph', label: 'Абзац'} only %}
+            {% include button with {command: 'h2', state: 'h2', label: 'Заголовок', title: 'Заголовок раздела (H2)'} only %}
+            {% include button with {command: 'h3', state: 'h3', label: 'Подзаголовок', title: 'Подзаголовок (H3)'} only %}
+            {% include button with {command: 'bold', state: 'bold', label: 'Полужирный', title: 'Полужирный (Ctrl+B)', icon: 'bold'} only %}
+            {% include button with {command: 'italic', state: 'italic', label: 'Курсив', title: 'Курсив (Ctrl+I)', icon: 'italic'} only %}
+            {% include button with {command: 'open-link', state: 'link', label: 'Ссылка', icon: 'link'} only %}
+            {% include button with {command: 'bulletList', state: 'bulletList', label: 'Маркированный список', icon: 'list'} only %}
+            {% include button with {command: 'orderedList', state: 'orderedList', label: 'Нумерованный список', icon: 'list-ordered'} only %}
+            {% include button with {command: 'quote', state: 'quote', label: 'Цитата', icon: 'text-quote'} only %}
+            {% include button with {command: 'open-table', label: 'Вставить таблицу', icon: 'table'} only %}
+            {% include button with {command: 'undo', label: 'Отменить', title: 'Отменить (Ctrl+Z)', icon: 'undo-2'} only %}
+            {% include button with {command: 'redo', label: 'Вернуть', title: 'Вернуть (Ctrl+Shift+Z)', icon: 'redo-2'} only %}
+        </div>
+
+        {# Поля панелей без name: в форму не попадают. Enter обрабатывает скрипт. #}
+        <div class="flex flex-wrap items-end gap-2 border-b border-border-subtle bg-surface-muted p-3" role="group" aria-label="Ссылка" data-editor-panel="link" hidden>
+            <div class="w-full min-w-0 md:w-auto md:flex-1">
+                <label for="{{ field.vars.id }}_link">Адрес ссылки</label>
+                <input class="admin-field w-full" id="{{ field.vars.id }}_link" type="text" inputmode="url" autocomplete="off" placeholder="https://… или /gazeta/…" data-editor-link aria-describedby="{{ field.vars.id }}_link_error">
+            </div>
+            <button type="button" class="admin-link min-h-control-touch px-2 type-t6 font-semibold" data-editor-apply="link">Применить</button>
+            <button type="button" class="admin-link min-h-control-touch px-2 type-t6" data-editor-apply="unlink">Убрать ссылку</button>
+            <button type="button" class="admin-link min-h-control-touch px-2 type-t6" data-editor-close>Отмена</button>
+            <p class="w-full type-t6 text-error" id="{{ field.vars.id }}_link_error" role="alert" data-editor-link-error hidden></p>
+        </div>
+        <div class="flex flex-wrap items-end gap-2 border-b border-border-subtle bg-surface-muted p-3" role="group" aria-label="Новая таблица" data-editor-panel="table" hidden>
+            <div>
+                <label for="{{ field.vars.id }}_columns">Столбцов</label>
+                <input class="admin-field" id="{{ field.vars.id }}_columns" type="number" min="1" max="10" value="3" data-editor-columns>
+            </div>
+            <div>
+                <label for="{{ field.vars.id }}_rows">Строк с заголовком</label>
+                <input class="admin-field" id="{{ field.vars.id }}_rows" type="number" min="2" max="50" value="4" data-editor-rows>
+            </div>
+            <button type="button" class="admin-link min-h-control-touch px-2 type-t6 font-semibold" data-editor-apply="table">Вставить</button>
+            <button type="button" class="admin-link min-h-control-touch px-2 type-t6" data-editor-close>Отмена</button>
+        </div>
+
+        {# Действия с таблицей видны, когда курсор внутри неё. #}
+        <div class="flex items-center gap-1 overflow-x-auto border-b border-border-subtle bg-surface-muted p-1 md:flex-wrap" role="toolbar" aria-label="Таблица" aria-controls="{{ field.vars.id }}_visual" data-editor-toolbar data-editor-table-tools hidden>
+            <span class="px-2 type-t6 text-fg-secondary">Строка</span>
+            {% include button with {command: 'rowBefore', label: '+ выше', title: 'Добавить строку выше'} only %}
+            {% include button with {command: 'rowAfter', label: '+ ниже', title: 'Добавить строку ниже'} only %}
+            {% include button with {command: 'rowUp', label: 'Переместить строку вверх', icon: 'arrow-up'} only %}
+            {% include button with {command: 'rowDown', label: 'Переместить строку вниз', icon: 'arrow-down'} only %}
+            {% include button with {command: 'rowDelete', label: 'Удалить строку'} only %}
+            <span class="px-2 type-t6 text-fg-secondary">Столбец</span>
+            {% include button with {command: 'columnBefore', label: '+ слева', title: 'Добавить столбец слева'} only %}
+            {% include button with {command: 'columnAfter', label: '+ справа', title: 'Добавить столбец справа'} only %}
+            {% include button with {command: 'columnLeft', label: 'Переместить столбец влево', icon: 'arrow-left'} only %}
+            {% include button with {command: 'columnRight', label: 'Переместить столбец вправо', icon: 'arrow-right'} only %}
+            {% include button with {command: 'alignLeft', state: 'alignLeft', label: 'Выровнять столбец влево', icon: 'text-align-start'} only %}
+            {% include button with {command: 'alignCenter', state: 'alignCenter', label: 'Выровнять столбец по центру', icon: 'text-align-center'} only %}
+            {% include button with {command: 'alignRight', state: 'alignRight', label: 'Выровнять столбец вправо', icon: 'text-align-end'} only %}
+            {% include button with {command: 'columnDelete', label: 'Удалить столбец'} only %}
+            {% include button with {command: 'tableDelete', label: 'Удалить таблицу'} only %}
+        </div>
+
+        <div class="admin-editor" id="{{ field.vars.id }}_visual" data-editor-root></div>
+    </div>
+
+    {{ form_widget(field, {attr: field.vars.attr|merge({class: 'admin-field w-full'})}) }}
+</div>

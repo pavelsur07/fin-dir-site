@@ -78,6 +78,9 @@ make migrate   # применить
 ## Админка
 
 CSS/JS отделены от Public Website; правила — [ADMIN_RULES.md](ADMIN_RULES.md).
+`make admin-editor` пересобирает движок визуального редактора статей из
+`site/assets/editor` (нужна сеть), `make admin-editor-check` запускает его тесты и
+проверяет свежесть.
 `make admin-assets` собирает только Admin, `make admin-asset-version` выдаёт
 хеш для admin layout, `make admin-assets-check` проверяет свежесть.
 `make assets` собирает обе зоны. `make admin-browser-check` проверяет меню,

@@ -15,7 +15,7 @@ GID := $(shell id -g)
 .PHONY: website-seo-browser-check
 
 .PHONY: init prepare build rebuild install update up down restart check console migrate diff shell logs cache-clear clean-cache clean-local ps deptrac \
-        assets assets-watch asset-version assets-check website-assets admin-assets website-assets-watch admin-assets-watch website-assets-check admin-assets-check admin-asset-version admin-browser-fixtures admin-browser-check admin-browser-run ds-check lint cs cs-fix phpstan test test-db ci \
+        assets assets-watch asset-version assets-check website-assets admin-assets website-assets-watch admin-assets-watch website-assets-check admin-assets-check admin-asset-version admin-editor admin-editor-check admin-browser-fixtures admin-browser-check admin-browser-run ds-check lint cs cs-fix phpstan test test-db ci \
         traefik-config traefik-network traefik-up traefik-logs traefik-ps
 
 # Первый запуск Symfony dev после clone
@@ -108,7 +108,24 @@ admin-assets:
 	rm -rf -- site/public/assets/admin
 	mkdir -p site/public/assets/admin
 	./scripts/tailwindcss.sh -i site/assets/styles/admin/app.css -o site/public/assets/admin/app.css --minify
-	cp site/assets/scripts/admin/*.js site/public/assets/admin/
+	cp site/assets/scripts/admin/*.js site/assets/vendor/admin/*.js site/public/assets/admin/
+
+# Движок визуального редактора статей (Milkdown) собирается отдельно: версии в package-lock.json,
+# результат лежит в git, поэтому обычной сборке, CI-образу и production Node не нужен.
+# После правки site/assets/editor: make admin-editor admin-assets.
+ADMIN_EDITOR_BUNDLE=site/assets/vendor/admin/markdown-editor.js
+ADMIN_EDITOR_NODE=docker run --rm -v "$(CURDIR)/site/assets/editor:/source:ro" node:24-alpine sh -euc
+ADMIN_EDITOR_PREPARE=cp -r /source /tmp/editor && cd /tmp/editor && npm ci --ignore-scripts --no-audit --no-fund >&2
+
+admin-editor:
+	@set -eu; temporary=$$(mktemp); trap 'rm -f -- "$$temporary"' EXIT HUP INT TERM; \
+	$(ADMIN_EDITOR_NODE) '$(ADMIN_EDITOR_PREPARE) && npm run --silent build' > "$$temporary"; \
+	cat "$$temporary" > $(ADMIN_EDITOR_BUNDLE)
+
+admin-editor-check:
+	@set -eu; temporary=$$(mktemp); trap 'rm -f -- "$$temporary"' EXIT HUP INT TERM; \
+	$(ADMIN_EDITOR_NODE) '$(ADMIN_EDITOR_PREPARE) && npm audit --omit=dev --audit-level=high >&2 && npm test >&2 && npm run --silent build' > "$$temporary"; \
+	cmp -s "$$temporary" $(ADMIN_EDITOR_BUNDLE) || { echo 'Editor bundle is stale. Run make admin-editor admin-assets.' >&2; exit 1; }
 
 assets-watch: website-assets-watch
 
@@ -119,14 +136,14 @@ website-assets-watch:
 
 admin-assets-watch:
 	mkdir -p site/public/assets/admin
-	cp site/assets/scripts/admin/*.js site/public/assets/admin/
+	cp site/assets/scripts/admin/*.js site/assets/vendor/admin/*.js site/public/assets/admin/
 	./scripts/tailwindcss.sh -i site/assets/styles/admin/app.css -o site/public/assets/admin/app.css --watch
 
 asset-version:
 	@cat site/public/assets/website/app.css site/public/assets/website/analytics.js site/public/assets/website/navigation.js site/public/assets/website/metrika.js site/public/assets/website/article-toc.js site/public/assets/website/bitrix24.js site/public/assets/website/tabs.js site/public/assets/website/lead-modal.js site/public/assets/website/doc-image-viewer.js | sha256sum | cut -c1-12
 
 admin-asset-version:
-	@cat site/public/assets/admin/app.css site/public/assets/admin/row-menus.js site/public/assets/admin/tabs.js site/public/assets/admin/docs-editor.js site/public/assets/admin/flash.js site/public/assets/admin/inline-status.js site/public/assets/admin/post-editor.js | sha256sum | cut -c1-12
+	@cat site/public/assets/admin/app.css site/public/assets/admin/row-menus.js site/public/assets/admin/tabs.js site/public/assets/admin/docs-editor.js site/public/assets/admin/flash.js site/public/assets/admin/inline-status.js site/public/assets/admin/post-editor.js site/public/assets/admin/post-visual-editor.js site/public/assets/admin/markdown-editor.js | sha256sum | cut -c1-12
 
 # Только тестовая БД: PHPUnit/DAMA откатывает синтетические записи.
 admin-browser-fixtures: test-db
@@ -149,6 +166,7 @@ website-assets-check admin-assets-check:
 	bundle=$$(echo "$@" | cut -d- -f1); \
 	./scripts/tailwindcss.sh -i "site/assets/styles/$$bundle/app.css" -o "$$temporary/app.css" --minify; \
 	cp site/assets/scripts/$$bundle/*.js "$$temporary/"; \
+	if [ -d "site/assets/vendor/$$bundle" ]; then cp site/assets/vendor/$$bundle/*.js "$$temporary/"; fi; \
 	diff --brief --recursive "$$temporary" "site/public/assets/$$bundle" >/dev/null || { \
 		echo "Compiled $$bundle assets are stale. Run make $$bundle-assets." >&2; \
 		exit 1; \
