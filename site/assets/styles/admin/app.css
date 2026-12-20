@@ -97,7 +97,10 @@
   .admin-editor .ProseMirror-hideselection { caret-color: transparent; }
   .admin-editor .ProseMirror-hideselection *::selection { background: transparent; }
   .admin-editor img.ProseMirror-separator { display: inline; border: 0; margin: 0; }
-  .admin-editor [data-editor-image] { @apply inline-block rounded-md border border-dashed border-border-strong px-3 py-1 type-t6 text-fg-secondary; }
+  .admin-editor [data-editor-image] { display: inline-block; max-width: 100%; }
+  .admin-editor [data-editor-image="missing"] { @apply rounded-md border border-dashed border-border-strong px-3 py-1 type-t6 text-fg-secondary; }
+  .admin-editor [data-editor-image] img { display: block; max-width: 100%; max-height: 24rem; }
+  .admin-editor [data-editor-caption] { @apply mt-2 block type-t6 text-fg-secondary; }
   .admin-editor .ProseMirror-gapcursor { display: none; pointer-events: none; position: absolute; }
   .admin-editor .ProseMirror-focused .ProseMirror-gapcursor { display: block; }
   .admin-editor .ProseMirror-gapcursor::after { content: ""; display: block; width: 1.25rem; border-top: 1px solid currentcolor; }

@@ -16,7 +16,7 @@ import {trailing} from '@milkdown/kit/plugin/trailing';
 import {setBlockType, toggleMark} from '@milkdown/kit/prose/commands';
 import {redo, undo} from '@milkdown/kit/prose/history';
 import {Fragment, Slice} from '@milkdown/kit/prose/model';
-import {EditorState, Plugin, Selection} from '@milkdown/kit/prose/state';
+import {EditorState, NodeSelection, Plugin, Selection} from '@milkdown/kit/prose/state';
 import {TableMap, deleteColumn, deleteRow, deleteTable, isInTable, moveTableColumn, moveTableRow, selectedRect} from '@milkdown/kit/prose/tables';
 import {$prose} from '@milkdown/kit/utils';
 
@@ -66,12 +66,14 @@ const describe = (state) => {
     };
     const block = $from.parent;
     const table = isInTable(state) ? selectedRect(state) : null;
+    const selected = state.selection instanceof NodeSelection ? state.selection.node : null;
     return {
         // "# " на сайте становится H2, поэтому уровень 1 показываем как H2.
         block: block.type.name === 'heading' ? (block.attrs.level <= 2 ? 'h2' : block.attrs.level === 3 ? 'h3' : 'other') : block.type.name,
         bold: has('strong'),
         italic: has('emphasis'),
         link: linkRange(state).href,
+        image: selected?.type.name === 'image' ? {...selected.attrs, position: from} : null,
         bulletList: !!ancestor($from, 'bullet_list'),
         orderedList: !!ancestor($from, 'ordered_list'),
         quote: !!ancestor($from, 'blockquote'),
@@ -91,9 +93,9 @@ const describe = (state) => {
 };
 
 /**
- * @param {{root: HTMLElement, markdown: string, attributes?: Record<string, string>, onChange?: () => void, onState?: (state: object) => void}} options
+ * @param {{root: HTMLElement, markdown: string, attributes?: Record<string, string>, imageUrl?: (src: string) => ?string, onChange?: () => void, onState?: (state: object) => void}} options
  */
-export async function createEditor({root, markdown, attributes = {}, onChange = () => {}, onState = () => {}}) {
+export async function createEditor({root, markdown, attributes = {}, imageUrl = () => null, onChange = () => {}, onState = () => {}}) {
     let ready = false;
     const observer = $prose(() => new Plugin({
         view: () => ({
@@ -108,12 +110,18 @@ export async function createEditor({root, markdown, attributes = {}, onChange = 
                 // Перенос строки внутри ячейки в Markdown не сохраняется -- не даём его поставить.
                 return event.key === 'Enter' && event.shiftKey && isInTable(view.state);
             },
-            // Картинки из буфера ссылаются на чужие сайты и файлы: MarkdownRenderer их не выводит.
+            // Чужие адреса MarkdownRenderer не выводит. Ссылку post-image: не проверяем по списку:
+            // он мог не загрузиться, и перенос абзаца молча удалил бы картинку.
             transformPasted: (slice) => {
                 const clean = (fragment) => {
                     const nodes = [];
                     fragment.forEach((node) => {
-                        if (node.type.name === 'image') return;
+                        if (node.type.name === 'image') {
+                            // Без подписи схема читает из HTML вместо неё описание.
+                            const {src, alt, title} = node.attrs;
+                            if (src.startsWith('post-image:')) nodes.push(node.type.create({src, alt, title: title === alt ? '' : title}));
+                            return;
+                        }
                         nodes.push(node.isLeaf ? node : node.copy(clean(node.content)));
                     });
                     return Fragment.from(nodes);
@@ -123,6 +131,29 @@ export async function createEditor({root, markdown, attributes = {}, onChange = 
         },
     }));
 
+    const imageView = (node) => {
+        const {src, alt, title} = node.attrs;
+        const dom = document.createElement('span');
+        const url = imageUrl(src);
+        dom.dataset.editorImage = url ? 'own' : 'missing';
+        if (!url) {
+            // Адрес не запрашиваем: сайт выводит вместо такой картинки её описание.
+            dom.textContent = `${src.startsWith('post-image:') ? 'Картинка не найдена' : 'Картинка не из этой статьи'}: ${alt || 'без описания'}`;
+            return {dom};
+        }
+        const image = document.createElement('img');
+        image.src = url;
+        image.alt = alt;
+        dom.append(image);
+        if (title) {
+            const caption = document.createElement('span');
+            caption.dataset.editorCaption = '';
+            caption.textContent = title;
+            dom.append(caption);
+        }
+        return {dom};
+    };
+
     const editor = await Editor.make()
         .config((ctx) => {
             ctx.set(rootCtx, root);
@@ -131,13 +162,7 @@ export async function createEditor({root, markdown, attributes = {}, onChange = 
                 ...options,
                 attributes,
                 nodeViews: {
-                    // Адрес не запрашиваем: сайт выводит вместо такой картинки её описание.
-                    image: (node) => {
-                        const dom = document.createElement('span');
-                        dom.dataset.editorImage = '';
-                        dom.textContent = `Картинка: ${node.attrs.alt || 'без описания'}`;
-                        return {dom};
-                    },
+                    image: imageView,
                 },
             }));
             ctx.update(remarkStringifyOptionsCtx, (options) => ({...options, bullet: '-', rule: '-'}));
@@ -221,6 +246,37 @@ export async function createEditor({root, markdown, attributes = {}, onChange = 
             view.dispatch(view.state.tr.removeMark(range.from, range.to, marks.link));
             return true;
         },
+        // Картинка -- отдельный абзац: на сайте он становится figure с подписью.
+        image: ({src, alt, title = ''}) => {
+            if (isInTable(view.state)) return false;
+            const {selection, doc, tr} = view.state;
+            const {$from} = selection;
+            const block = $from.depth > 0 ? $from.node(1) : null;
+            const from = block ? $from.before(1) : selection.to;
+            const to = block ? $from.after(1) : selection.to;
+            const start = block?.type === nodes.paragraph && block.childCount === 0 ? from : to;
+            const content = [nodes.paragraph.create(null, nodes.image.create({src, alt, title}))];
+            // Курсору нужен абзац после картинки, иначе текст допишется к ней же.
+            if (to === doc.content.size) content.push(nodes.paragraph.create());
+            tr.replaceWith(start, to, content);
+            view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(start + content[0].nodeSize + 1))).scrollIntoView());
+            return true;
+        },
+        // original -- картинка из состояния на момент открытия панели: выделение с тех пор могло уйти,
+        // а правка текста выше -- сдвинуть позицию. Из одинаковых картинок берём ближайшую.
+        updateImage: ({original, alt, title = ''}) => {
+            const {doc, tr} = view.state;
+            const distance = (position) => Math.abs(position - original.position);
+            let found = null;
+            doc.descendants((node, position) => {
+                if (node.type !== nodes.image || ['src', 'alt', 'title'].some((name) => node.attrs[name] !== original[name])) return;
+                if (found === null || distance(position) < distance(found)) found = position;
+            });
+            if (found === null) return false;
+            tr.setNodeMarkup(found, undefined, {src: original.src, alt, title});
+            view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, found)));
+            return true;
+        },
         table: ({rows, columns}) => !isInTable(view.state) && call(insertTableCommand, {row: rows, col: columns}),
         rowBefore: () => onRows(({top}) => top > 0 && call(addRowBeforeCommand)),
         rowAfter: () => call(addRowAfterCommand),
@@ -266,6 +322,13 @@ export async function createEditor({root, markdown, attributes = {}, onChange = 
             return commands[name]?.(payload) ?? false;
         },
         focus: () => view.focus(),
+        // Курсор в точку, куда отпустили файл.
+        selectAt: (left, top) => {
+            const target = view.posAtCoords({left, top});
+            if (target) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(target.pos))));
+        },
+        // Адреса картинок стали известны позже текста. Новая функция заставляет ProseMirror перерисовать узлы.
+        refreshImages: () => view.setProps({nodeViews: {image: (node) => imageView(node)}}),
         view,
     };
 }

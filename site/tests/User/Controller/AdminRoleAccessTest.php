@@ -50,6 +50,7 @@ final class AdminRoleAccessTest extends WebTestCase
                 '{uuid}' => '00000000-0000-4000-8000-000000000001',
                 '{preparation}' => 'p',
                 '{attempt}' => 'a',
+                '{image}' => 'ffffffffffffffffffffffffffffffff',
                 '{key}' => '00000000-0000-4000-8000-000000000002',
             ]);
             self::assertStringNotContainsString('{', $path, $name);

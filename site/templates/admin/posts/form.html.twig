@@ -6,6 +6,7 @@
     <script src="/assets/admin/tabs.js?v={{ admin_asset_version }}" defer></script>
     <script src="/assets/admin/post-editor.js?v={{ admin_asset_version }}" defer></script>
     <script src="/assets/admin/markdown-editor.js?v={{ admin_asset_version }}" defer></script>
+    <script src="/assets/admin/post-images.js?v={{ admin_asset_version }}" defer></script>
     <script src="/assets/admin/post-visual-editor.js?v={{ admin_asset_version }}" defer></script>
 {% endblock %}
 
@@ -118,7 +119,7 @@
                                 </div>
                             </div>
                         {% elseif field.vars.name == 'body' %}
-                            {% include 'admin/posts/_text_editor.html.twig' with {field: field} only %}
+                            {% include 'admin/posts/_text_editor.html.twig' with {field: field, post: post} only %}
                         {% else %}
                             {{ form_label(field) }}
                             {{ form_widget(field, {attr: field.vars.attr|merge({class: 'admin-field w-full'})}) }}
@@ -138,7 +139,7 @@
                     <div class="min-w-0" data-admin-preview-panel hidden>
                         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                             <h3 class="type-t6 font-semibold">Предпросмотр</h3>
-                            <button class="inline-flex min-h-control-touch items-center justify-center rounded-md border border-navy-900 bg-surface px-4 py-1 type-t6 font-semibold text-navy-900 hover:bg-surface-muted focus-visible:shadow-focus" type="button" data-admin-preview-refresh data-url="{{ path('admin_post_preview_draft') }}" data-token="{{ csrf_token('post-preview') }}">Обновить предпросмотр</button>
+                            <button class="inline-flex min-h-control-touch items-center justify-center rounded-md border border-navy-900 bg-surface px-4 py-1 type-t6 font-semibold text-navy-900 hover:bg-surface-muted focus-visible:shadow-focus" type="button" data-admin-preview-refresh data-url="{{ path('admin_post_preview_draft') }}" data-token="{{ csrf_token('post-preview') }}"{% if post %} data-post="{{ post.id }}"{% endif %}>Обновить предпросмотр</button>
                         </div>
                         <div class="admin-preview min-w-0 rounded-md border border-border-subtle p-4" data-admin-preview aria-live="polite">
                             <p class="type-t6 text-fg-secondary">Нажмите «Обновить предпросмотр», чтобы увидеть текст так, как он будет выглядеть на сайте. Сохранять для этого не нужно.</p>

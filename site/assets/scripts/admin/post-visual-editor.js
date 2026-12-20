@@ -57,7 +57,10 @@
         message.hidden = !text;
     };
 
-    const closePanels = () => panels.forEach((panel) => { panel.hidden = true; });
+    const closePanels = () => {
+        panels.forEach((panel) => { panel.hidden = true; });
+        images?.close();
+    };
     const openPanel = (name) => {
         closePanels();
         const panel = panels.find((item) => item.dataset.editorPanel === name);
@@ -67,8 +70,101 @@
         input.select();
     };
 
+    const focusText = () => (mode === 'visual' ? editor.focus() : textarea.focus());
+    // Любой знак разметки в описании и подписи остаётся обычным знаком.
+    const escape = (text) => text.replace(/\s+/g, ' ').replace(/[\\`*_{}[\]<>&"!|~]/g, '\\$&');
+    const insertImage = (image) => {
+        if (mode === 'visual') {
+            return editor.run('image', image);
+        }
+        // Выделенный текст не заменяем: картинка встаёт после него.
+        const {selectionEnd: end, value} = textarea;
+        const before = value.slice(0, end).trimEnd();
+        const after = value.slice(end).trimStart();
+        const markdownImage = `![${escape(image.alt)}](${image.src}${image.title ? ` "${escape(image.title)}"` : ''})`;
+        const inserted = `${before ? '\n\n' : ''}${markdownImage}${after ? '\n\n' : ''}`;
+        textarea.setRangeText(inserted, before.length, value.length - after.length, 'end');
+        textarea.dispatchEvent(new Event('input', {bubbles: true}));
+        textarea.focus();
+        return true;
+    };
+    const images = window.AdminPostImages?.create({
+        panel: find('[data-editor-images]'),
+        insert: insertImage,
+        update: (image) => editor.run('updateImage', image),
+        isUsed: (reference) => {
+            if (mode === 'visual') flush();
+            return textarea.value.includes(reference);
+        },
+        leave: focusText,
+    });
+    const imagesNotice = () => {
+        if (images?.failed()) return 'Картинки статьи не загрузились, вместо них видны описания. Текст не затронут. Чтобы повторить, откройте вставку картинки.';
+        const missing = (textarea.value.match(/post-image:[a-f0-9]{32}/g) ?? []).some((reference) => !images?.url(reference));
+        return missing ? 'В тексте есть картинка, которой нет у этой статьи. На сайте вместо неё будет описание: загрузите картинку заново или уберите её.' : '';
+    };
+    const openImage = (file = null) => {
+        closePanels();
+        say('');
+        images.open({file, selected: mode === 'visual' && !file ? state.image : null});
+        if (!images.failed()) return;
+        images.load().then(() => {
+            editor?.refreshImages();
+            say(imagesNotice());
+        });
+    };
+    // Место, куда отпустили файл, а не прежнее место курсора.
+    const placeCursor = ({clientX, clientY}) => {
+        if (mode === 'visual') {
+            editor.selectAt(clientX, clientY);
+            return;
+        }
+        const caret = document.caretPositionFromPoint?.(clientX, clientY);
+        if (caret?.offsetNode === textarea) {
+            textarea.setSelectionRange(caret.offset, caret.offset);
+        } else {
+            say('Картинка встанет туда, где стоит курсор.');
+        }
+    };
+    // Снимок экрана из буфера или файл с диска. Word и Excel кладут рядом текст -- это обычная вставка.
+    const takeFile = (event, transfer) => {
+        const files = [...(transfer?.files ?? [])];
+        // Картинку внутри текста перетаскивает сам редактор, хотя браузер прикладывает к ней файл.
+        if (files.length === 0 || transfer.getData('text/plain').trim() || (mode === 'visual' && editor.view.dragging)) return;
+        // Без отмены браузер открыл бы отпущенный файл вместо страницы.
+        event.preventDefault();
+        event.stopPropagation();
+        const file = files.find((item) => item.type.startsWith('image/'));
+        if (!file) {
+            say('В текст можно добавить только картинку JPEG, PNG или WebP.');
+            return;
+        }
+        const dropped = event.type === 'drop';
+        if (dropped && mode === 'visual') placeCursor(event);
+        if (mode === 'visual' && state.table) {
+            say('В таблицу картинку вставить нельзя. Выберите место вне таблицы.');
+            return;
+        }
+        openImage(file);
+        if (dropped && mode !== 'visual') placeCursor(event);
+    };
+    const bindImages = () => {
+        if (!images) return;
+        find('[data-editor-image-open]').hidden = false;
+        find('[data-editor-image-open]').addEventListener('click', () => openImage());
+        [root, textarea].forEach((area) => {
+            area.addEventListener('paste', (event) => takeFile(event, event.clipboardData), true);
+            area.addEventListener('drop', (event) => takeFile(event, event.dataTransfer), true);
+            area.addEventListener('dragover', (event) => {
+                if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+            });
+        });
+    };
+
     const showMode = (next) => {
         mode = next;
+        // В визуальном режиме та же кнопка есть в панели.
+        find('[data-editor-image-open]').hidden = !images || next === 'visual';
         visual.hidden = next !== 'visual';
         textarea.hidden = next === 'visual';
         modes.querySelectorAll('[data-editor-mode]').forEach((button) => {
@@ -95,7 +191,7 @@
 
     const isOn = (name) => {
         if (name.startsWith('align')) return state.table?.align === name.slice(5).toLowerCase();
-        return name === state.block || (typeof state[name] === 'boolean' ? state[name] : name === 'link' && !!state.link);
+        return name === state.block || (['link', 'image'].includes(name) ? !!state[name] : state[name] === true);
     };
     const isAvailable = (command) => {
         const table = state.table;
@@ -103,6 +199,7 @@
             case 'undo': return state.undo;
             case 'redo': return state.redo;
             case 'open-table': return !table;
+            case 'open-image': return !!images && (!table || !!state.image);
             // Внутри ячейки Markdown допускает только строку текста.
             case 'h2': case 'h3': case 'bulletList': case 'orderedList': case 'quote': return !table;
             case 'rowBefore': return !!table && !table.header;
@@ -173,6 +270,8 @@
             openPanel('link');
         } else if (name === 'open-table') {
             openPanel('table');
+        } else if (name === 'open-image') {
+            openImage();
         } else {
             closePanels();
             editor.run(name);
@@ -258,11 +357,14 @@
     };
 
     const start = async () => {
+        bindImages();
+        await images?.load();
         if (!window.AdminMarkdownEditor) throw new Error('markdown-editor.js is not loaded');
         editor = await window.AdminMarkdownEditor.create({
             root,
             markdown: synced,
             attributes: {role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': `${textarea.id}_label`},
+            imageUrl: (src) => images?.url(src) ?? null,
             onChange,
             onState,
         });
@@ -270,6 +372,7 @@
         bind();
         modes.hidden = false;
         switchTo('visual');
+        say(imagesNotice());
     };
     start().catch((error) => {
         console.error(error);

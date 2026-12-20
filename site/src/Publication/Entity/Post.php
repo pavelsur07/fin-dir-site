@@ -7,6 +7,7 @@ namespace App\Publication\Entity;
 use App\Publication\Exception\PostCannotBeTransitioned;
 use App\Publication\Exception\PostSlugIsLocked;
 use App\Publication\ValueObject\PostCover;
+use App\Publication\ValueObject\PostImageFile;
 use App\Publication\ValueObject\PostRubric;
 use App\Publication\ValueObject\PostSlug;
 use App\Publication\ValueObject\PostStatus;
@@ -225,6 +226,12 @@ class Post
     public function slug(): string
     {
         return $this->slug;
+    }
+
+    /** Ссылается ли сохранённый текст на картинку: такую удалять нельзя. */
+    public function usesImage(PostImageFile $image): bool
+    {
+        return str_contains($this->body, $image->reference());
     }
 
     public function cover(): ?PostCover

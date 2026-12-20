@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Publication\Controller;
 
+use App\Publication\Query\PostImages\PostImagesQuery;
 use App\Publication\Query\PublicPost\PostStructuredData;
 use App\Publication\Query\PublicPost\PublicPostQuery;
 use App\Publication\Query\PublicPostList\PublicPostListQuery;
@@ -22,6 +23,7 @@ final class PostShowController extends AbstractController
         string $slug,
         PublicPostQuery $posts,
         PublicPostListQuery $list,
+        PostImagesQuery $images,
         MarkdownRenderer $markdown,
         #[Autowire('%vf.site_url%')] string $siteUrl,
         #[Autowire('%vf.article_form.title%')] string $defaultFormTitle,
@@ -39,7 +41,7 @@ final class PostShowController extends AbstractController
 
         return $this->render('website/pages/publication/blog_post.html.twig', [
             'post' => $post,
-            'article' => $markdown->renderArticle($post->body),
+            'article' => $markdown->renderArticle($post->body, imageMap: $images->renderMap($post->id)),
             'related' => $list->latestExcept($post->id, self::RELATED_LIMIT),
             'question_form' => ['title' => $post->formTitle ?: $defaultFormTitle, 'text' => $formText],
             'canonical_url' => $url,

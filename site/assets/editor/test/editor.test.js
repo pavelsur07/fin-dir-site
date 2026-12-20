@@ -118,6 +118,47 @@ test('картинка не запрашивается с чужого адре�
     const source = '![Схема](https://example.com/a.png "Подпись")\n';
     const editor = await open(source);
     assert.equal(editor.root.querySelector('img[src]'), null);
-    assert.match(editor.root.textContent, /Картинка: Схема/);
+    assert.match(editor.root.textContent, /Картинка не из этой статьи: Схема/);
     assert.equal(editor.getMarkdown(), source);
+});
+
+test('картинка статьи вставляется отдельным абзацем и меняет описание', async () => {
+    const src = `post-image:${'a'.repeat(32)}`;
+    const editor = await open('Первый\n\nВторой\n', {imageUrl: (value) => (value === src ? '/uploads/posts/a.webp' : null)});
+    cellAt(editor, 'Первый');
+    assert.ok(editor.run('image', {src, alt: 'Отчёт [ДДС]', title: 'Данные "условные"'}));
+    const saved = editor.getMarkdown();
+    assert.equal(saved, `Первый\n\n![Отчёт \\[ДДС\\]](${src} "Данные \\"условные\\"")\n\nВторой\n`);
+    assert.equal(editor.root.querySelector('[data-editor-image] img').getAttribute('src'), '/uploads/posts/a.webp');
+    assert.equal((await open(saved)).getMarkdown(), saved);
+
+    // Правка относится к картинке, для которой открыли панель, а не к нынешнему выделению.
+    const original = {src, alt: 'Отчёт [ДДС]', title: 'Данные "условные"', position: 9};
+    cellAt(editor, 'Второй');
+    assert.equal(editor.run('updateImage', {original: {...original, alt: 'Другая'}, alt: 'x'}), false);
+    assert.ok(editor.run('updateImage', {original, alt: 'Отчёт', title: ''}));
+    assert.equal(editor.getMarkdown(), `Первый\n\n![Отчёт](${src})\n\nВторой\n`);
+});
+
+test('картинка в конце пустой статьи оставляет место для текста', async () => {
+    const editor = await open('');
+    editor.run('image', {src: 'post-image:a', alt: 'Отчёт'});
+    editor.view.dispatch(editor.view.state.tr.insertText('Дальше'));
+    assert.equal(editor.getMarkdown(), '![Отчёт](post-image:a)\n\nДальше\n');
+});
+
+test('без списка картинок ссылка статьи переживает перенос, чужая картинка отбрасывается', async () => {
+    let url = null;
+    const editor = await open('Текст ![Отчёт](post-image:a) ![Чужая](https://example.com/a.png) дальше\n', {imageUrl: () => url});
+    assert.match(editor.root.textContent, /Картинка не найдена: Отчёт/);
+    const {doc} = editor.view.state;
+    let slice = doc.slice(0, doc.content.size);
+    editor.view.someProp('transformPasted', (transform) => { slice = transform(slice, editor.view, false); });
+    const sources = [];
+    slice.content.descendants((node) => { if (node.type.name === 'image') sources.push(node.attrs.src); });
+    assert.deepEqual(sources, ['post-image:a']);
+
+    url = '/uploads/posts/a.webp';
+    editor.refreshImages();
+    assert.equal(editor.root.querySelector('[data-editor-image] img').getAttribute('src'), url);
 });

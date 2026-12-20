@@ -125,7 +125,7 @@ final class AdminLayoutTest extends WebTestCase
     {
         $root = self::getContainer()->getParameter('kernel.project_dir');
         $contents = '';
-        foreach (['app.css', 'row-menus.js', 'tabs.js', 'docs-editor.js', 'flash.js', 'inline-status.js', 'post-editor.js', 'post-visual-editor.js', 'markdown-editor.js'] as $asset) {
+        foreach (['app.css', 'row-menus.js', 'tabs.js', 'docs-editor.js', 'flash.js', 'inline-status.js', 'post-editor.js', 'post-images.js', 'post-visual-editor.js', 'markdown-editor.js'] as $asset) {
             $contents .= (string) file_get_contents($root.'/public/assets/admin/'.$asset);
         }
         $version = substr(hash('sha256', $contents), 0, 12);

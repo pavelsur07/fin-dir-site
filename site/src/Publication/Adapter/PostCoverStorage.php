@@ -6,14 +6,13 @@ namespace App\Publication\Adapter;
 
 use App\Publication\ValueObject\PostCover;
 use App\Publication\ValueObject\PostCoverCrop;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\File\File;
 
-/** Файлы обложек в public/uploads/posts: nginx раздаёт их как статику. */
+/** Файлы обложек: четыре варианта под одним случайным именем. */
 final class PostCoverStorage
 {
     public function __construct(
-        #[Autowire('%vf.post_cover.dir%')] private readonly string $directory,
+        private readonly PostUploadDirectory $directory,
         private readonly PostCoverNormalizer $normalizer,
     ) {
     }
@@ -25,45 +24,20 @@ final class PostCoverStorage
             throw new \InvalidArgumentException('Invalid legacy post cover filename.');
         }
 
-        return $this->store(new File($this->directory.'/'.$file), new PostCoverCrop(PostCoverCrop::CENTER));
+        return $this->store(new File($this->directory->path($file)), new PostCoverCrop(PostCoverCrop::CENTER));
     }
 
     public function store(File $file, PostCoverCrop $crop): string
     {
         $variants = $this->normalizer->normalize($file, $crop);
         $name = bin2hex(random_bytes(16)).'.webp';
-        $files = PostCover::variantFiles($name);
-        if (!is_dir($this->directory) && !@mkdir($this->directory, 0755, true) && !is_dir($this->directory)) {
-            throw new \RuntimeException('Cannot create post cover directory.');
+        $files = [];
+        foreach (PostCover::variantFiles($name) as $variant => $variantFile) {
+            $files[$variantFile] = $variants[$variant];
         }
-
-        try {
-            foreach ($variants as $variant => $contents) {
-                $this->write($files[$variant], $contents);
-            }
-        } catch (\Throwable $e) {
-            $this->delete($name);
-
-            throw $e;
-        }
+        $this->directory->write($files);
 
         return $name;
-    }
-
-    private function write(string $file, string $contents): void
-    {
-        $path = $this->directory.'/'.$file;
-        // Временное имя не соответствует whitelist Nginx. Готовый файл появляется атомарно.
-        $temporary = $path.'.tmp';
-        try {
-            if (strlen($contents) !== file_put_contents($temporary, $contents) || !rename($temporary, $path)) {
-                throw new \RuntimeException('Cannot save post cover variant.');
-            }
-        } finally {
-            if (is_file($temporary)) {
-                @unlink($temporary);
-            }
-        }
     }
 
     /** Удаление прежней обложки после коммита или новых вариантов после ошибки. */
@@ -73,12 +47,6 @@ final class PostCoverStorage
             return;
         }
 
-        $files = str_ends_with($file, '.webp') ? PostCover::variantFiles($file) : [$file];
-        foreach ($files as $name) {
-            $path = $this->directory.'/'.$name;
-            if (is_file($path)) {
-                @unlink($path);
-            }
-        }
+        $this->directory->delete(str_ends_with($file, '.webp') ? PostCover::variantFiles($file) : [$file]);
     }
 }

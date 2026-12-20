@@ -52,6 +52,24 @@ final class MarkdownRendererTest extends TestCase
         self::assertStringContainsString('Схема: отчёт ДДС ниже.', $article->html);
     }
 
+    public function testStandaloneAllowedImageBecomesFigure(): void
+    {
+        $map = ['post-image:a' => ['url' => '/uploads/posts/a.webp', 'width' => 1600, 'height' => 800, 'figure' => true, 'srcset' => '/uploads/posts/a-480.webp 480w']];
+        $render = static fn (string $markdown): string => new MarkdownRenderer()->renderArticle($markdown, imageMap: $map)->html;
+
+        $html = $render('![Отчёт](post-image:a "Подпись & <i>")');
+        self::assertMatchesRegularExpression('#<figure class="my-6"><a [^>]*href="/uploads/posts/a.webp"[^>]*><img [^>]*alt="Отчёт"[^>]*/></a><figcaption class="[^"]+">Подпись &amp; &lt;i&gt;</figcaption></figure>#', $html);
+        self::assertStringContainsString('srcset="/uploads/posts/a-480.webp 480w"', $html);
+        self::assertStringNotContainsString('<p', $html);
+        self::assertStringNotContainsString('title=', $html);
+
+        self::assertStringContainsString('<figcaption', $render("> **Важно:**\n> ![Отчёт](post-image:a \"Подпись\")"));
+        self::assertStringNotContainsString('<figcaption', $render('![Отчёт](post-image:a)'));
+        self::assertStringNotContainsString('<figure', $render('Текст ![Отчёт](post-image:a) дальше'));
+        self::assertStringContainsString('<img', $render('Текст ![Отчёт](post-image:a) дальше'));
+        self::assertStringNotContainsString('<img', $render('![Чужая](post-image:b)'));
+    }
+
     public function testExternalLinksGetSafeRel(): void
     {
         $article = new MarkdownRenderer()->renderArticle('[внешняя](https://example.com) и [своя](https://vashfindir.ru/gazeta)');

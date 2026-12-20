@@ -111,6 +111,11 @@ Checkbox/radio визуально 20px, связанный label обеспеч�
 и `post-visual-editor.js`, вид текста — `.admin-editor` по образцу
 `MarkdownRenderer::addTailwindClasses()`. Node в production и CDN не используются.
 
+Картинки принадлежат одной статье (`publication_post_image`, файлы — рядом с
+обложками). В Markdown стоит `![Описание](post-image:<id> "Подпись")`; адрес и размеры
+подставляет сервер и только для картинок этой статьи. Панель загрузки —
+`post-images.js`, общая для обоих режимов.
+
 Кнопки добавлять только для того, что выводит `MarkdownRenderer`. Новый элемент
 разметки добавить в `site/assets/editor/test/fixtures/`: HTML сайта до и после
 редактора обязан совпадать (`MarkdownEditorFixturesTest`). Если движок не
