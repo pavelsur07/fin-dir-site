@@ -1,5 +1,17 @@
-{# Карточка статьи в сетке списка: вся карточка -- одна ссылка, при наведении подчёркивается заголовок. Вход: post, compact — рубрика, дата и заголовок без анонса. #}
+{# Карточка статьи в сетке списка: вся карточка -- одна ссылка, при наведении подчёркивается заголовок.
+   Вход: post; compact — рубрика, дата и заголовок без анонса, статья без обложки выводится без картинки;
+   cover: 'always' (вместе с compact) — плитка ровного ряда: обложка или заглушка всегда, без рамки карточки, время чтения и дата под заголовком. #}
 {% set compact = compact|default(false) %}
+{% if compact and cover|default('auto') == 'always' %}
+<a class="group flex h-full flex-col gap-3 rounded-lg focus-visible:shadow-focus" href="{{ path('gazeta_post', {slug: post.slug}) }}">
+    {% include 'website/components/_post_cover.html.twig' with {cover: post.cover, framed: true} only %}
+    <div class="flex flex-col gap-2">
+        <p class="type-t6 text-fg-secondary">{% if post.rubric %}{{ post.rubric.label }} · {% endif %}{{ post.readingMinutes }} мин чтения</p>
+        <h3 class="type-h4 text-fg underline-offset-4 decoration-1 group-hover:underline md:type-t3">{{ post.title }}</h3>
+        <p class="type-t6 text-fg-muted">{% include 'website/components/_post_date.html.twig' with {date: post.publishedAt} only %}</p>
+    </div>
+</a>
+{% else %}
 <a class="{{ compact ? 'overflow-hidden border border-border' : '' }} group flex h-full flex-col rounded-md {{ compact ? '' : 'gap-4' }} focus-visible:shadow-focus" href="{{ path('gazeta_post', {slug: post.slug}) }}">
     {% if not compact or post.cover %}
         {% include 'website/components/_post_cover.html.twig' with {cover: post.cover} only %}
@@ -17,3 +29,4 @@
         {% endif %}
     </div>
 </a>
+{% endif %}

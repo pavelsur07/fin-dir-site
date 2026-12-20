@@ -166,6 +166,18 @@ final class PostTest extends TestCase
         self::assertEquals($updatedAt, $post->updatedAt());
     }
 
+    public function testHomeVisibilityChangeUpdatesDateOnlyWhenValueChanges(): void
+    {
+        $post = PostBuilder::aPost()->build();
+        $createdAt = $post->updatedAt();
+
+        $post->changeHomeVisibility(false, new \DateTimeImmutable('2026-02-01'));
+        self::assertEquals($createdAt, $post->updatedAt());
+
+        $post->changeHomeVisibility(true, new \DateTimeImmutable('2026-02-02'));
+        self::assertEquals(new \DateTimeImmutable('2026-02-02'), $post->updatedAt());
+    }
+
     /**
      * @return iterable<string, array{string, string}>
      */

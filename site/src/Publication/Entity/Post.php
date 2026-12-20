@@ -60,6 +60,10 @@ class Post
     #[ORM\Column(length: PostCover::ALT_MAX_LENGTH, nullable: true)]
     private ?string $coverAlt = null;
 
+    /** Отмечена владельцем для блока «Газета» на главной. Черновик с отметкой на сайт не попадает. */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $showOnHome = false;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -159,6 +163,17 @@ class Post
 
         $this->coverFile = $cover?->file;
         $this->coverAlt = $cover?->alt;
+        $this->updatedAt = $now;
+    }
+
+    /** Отметить статью для блока «Газета» на главной или снять отметку. */
+    public function changeHomeVisibility(bool $showOnHome, \DateTimeImmutable $now): void
+    {
+        if ($showOnHome === $this->showOnHome) {
+            return;
+        }
+
+        $this->showOnHome = $showOnHome;
         $this->updatedAt = $now;
     }
 

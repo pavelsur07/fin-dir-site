@@ -64,6 +64,8 @@ final class PostEditor
                 default => new PostCover($previousCover->file, (string) $input->coverAlt),
             }, $now);
 
+            $post->changeHomeVisibility($input->showOnHome, $now);
+
             if ('' !== $slug && $slug !== $post->slug()) {
                 // Сначала правило Entity (адрес заблокирован), потом занятость.
                 $post->changeSlug($slug, $now);

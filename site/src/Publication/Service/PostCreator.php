@@ -54,6 +54,7 @@ final class PostCreator
             if (null !== $uploaded) {
                 $post->changeCover(new PostCover($uploaded, (string) $input->coverAlt), $now);
             }
+            $post->changeHomeVisibility($input->showOnHome, $now);
             $this->posts->save($post);
             $this->entityManager->flush();
         } catch (\Throwable $e) {

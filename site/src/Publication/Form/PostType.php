@@ -55,6 +55,11 @@ final class PostType extends AbstractType
                 'required' => false,
                 'attr' => ['rows' => 3],
             ])
+            ->add('showOnHome', CheckboxType::class, [
+                'label' => 'Показывать на главной',
+                'required' => false,
+                'help' => 'На главной 4 статьи: сначала отмеченные, затем свежие с обложкой.',
+            ])
             ->add('body', TextareaType::class, [
                 'label' => 'Текст (Markdown)',
                 'empty_data' => '',

@@ -1,0 +1,25 @@
+{#
+    Ряд статей «Газеты»: заголовок, карточки и переход ко всем статьям.
+    Аргументы: id (id секции, заголовок -- id ~ '-title'), title, subtitle (необязательно), posts [PublicPostListItem], columns (3 | 4, по умолчанию 4).
+    До md -- лента с прокруткой и привязкой без JS: карточка 9/11 ширины, виден край следующей; поля ленты -- до краёв экрана.
+    С md -- сетка. Кнопка одна на ширину: с md в строке заголовка, до md под лентой; вторая скрыта display: none и не попадает в фокус.
+#}
+{% set grids = {3: 'md:grid-cols-3', 4: 'md:grid-cols-2 lg:grid-cols-4'} %}
+{% set all = {label: 'Все статьи', href: path('gazeta_index'), variant: 'secondary', size: 'xl', arrow: true} %}
+<section class="bg-surface website-section scroll-mt-sticky" id="{{ id }}" aria-labelledby="{{ id }}-title" data-vf-section="latest-articles">
+    <div class="website-container flex flex-col gap-5 md:gap-10">
+        <div class="md:flex md:items-end md:justify-between md:gap-10">
+            <div class="max-w-measure">
+                <h2 class="font-display font-extrabold type-t2-article text-fg md:type-t2" id="{{ id }}-title">{{ title }}</h2>
+                {% if subtitle|default(null) %}<p class="mt-3 type-t5 text-fg-secondary md:type-t4">{{ subtitle }}</p>{% endif %}
+            </div>
+            <div class="hidden shrink-0 md:block">{% include 'website/components/_button.html.twig' with all only %}</div>
+        </div>
+        <ul class="-mx-gutter flex snap-x snap-mandatory scroll-px-gutter gap-4 overflow-x-auto px-gutter py-1 md:mx-0 md:grid md:snap-none md:gap-x-6 md:gap-y-10 md:overflow-visible md:p-0 {{ grids[columns|default(4)] }}">
+            {% for post in posts %}
+                <li class="shrink-0 basis-9/11 snap-start">{% include 'website/components/_post_card.html.twig' with {post: post, compact: true, cover: 'always'} only %}</li>
+            {% endfor %}
+        </ul>
+        <div class="md:hidden">{% include 'website/components/_button.html.twig' with all|merge({class: 'w-full'}) only %}</div>
+    </div>
+</section>

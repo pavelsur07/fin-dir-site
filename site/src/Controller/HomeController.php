@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Lead\ValueObject\LeadConsent;
+use App\Publication\Query\PublicPostList\PublicPostListQuery;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -12,9 +13,9 @@ use Symfony\Component\Routing\Attribute\Route;
 class HomeController extends AbstractController
 {
     #[Route('/', name: 'home')]
-    public function index(): Response
+    public function index(PublicPostListQuery $posts): Response
     {
-        return $this->render('website/pages/marketing/home.html.twig');
+        return $this->render('website/pages/marketing/home.html.twig', ['articles' => $posts->forHome()]);
     }
 
     #[Route('/privacy', name: 'privacy')]

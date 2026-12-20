@@ -1,12 +1,14 @@
 {# Обложка статьи в списке: одно место для фото и заглушки, высота блока не зависит от наличия фото.
-   Вход: cover -- PostCover или null (тогда фиксированная заглушка); featured -- главная статья (крупнее).
+   Вход: cover -- PostCover или null (тогда фиксированная заглушка); featured -- главная статья (крупнее);
+   framed -- плитка в ряду из четырёх статей: рамка, скругление крупнее, sizes под узкую колонку.
    Карточка целиком -- ссылка с заголовком, поэтому картинка здесь декоративная: alt="" не дублирует название ссылки.
    Описание обложки выводится на странице статьи. #}
 {% set featured = featured|default(false) %}
+{% set framed = framed|default(false) %}
 {% if cover|default %}
-    <img class="aspect-video w-full object-cover {{ featured ? 'rounded-lg' : 'rounded-md' }}" src="{{ cover.url }}"{% if cover.srcset %} srcset="{{ cover.srcset }}" sizes="{{ featured ? '(min-width: 1280px) 700px, (min-width: 1024px) 58vw, 100vw' : '(min-width: 1280px) 400px, (min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw' }}"{% endif %} alt="" width="1200" height="675" decoding="async" {% if featured %}loading="eager" fetchpriority="high"{% else %}loading="lazy"{% endif %}>
+    <img class="aspect-video w-full object-cover {{ featured ? 'rounded-lg' : (framed ? 'rounded-lg border border-border-subtle bg-surface-muted' : 'rounded-md') }}" src="{{ cover.url }}"{% if cover.srcset %} srcset="{{ cover.srcset }}" sizes="{{ featured ? '(min-width: 1280px) 700px, (min-width: 1024px) 58vw, 100vw' : (framed ? '(min-width: 1440px) 302px, (min-width: 1024px) 22vw, (min-width: 768px) 44vw, 73vw' : '(min-width: 1280px) 400px, (min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw') }}"{% endif %} alt="" width="1200" height="675" decoding="async" {% if featured %}loading="eager" fetchpriority="high"{% else %}loading="lazy"{% endif %}>
 {% else %}
-    <div class="flex aspect-video w-full items-end border border-border-subtle bg-surface-muted {{ featured ? 'rounded-lg p-8' : 'rounded-md p-4' }}" aria-hidden="true" data-vf-post-cover-placeholder>
+    <div class="flex aspect-video w-full items-end border border-border-subtle bg-surface-muted {{ featured ? 'rounded-lg p-8' : (framed ? 'rounded-lg p-4' : 'rounded-md p-4') }}" aria-hidden="true" data-vf-post-cover-placeholder>
         <span class="font-extrabold text-fg {{ featured ? 'type-t2-article' : 'type-t3' }}">Газета · Ваш Финдир</span>
     </div>
 {% endif %}
