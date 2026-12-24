@@ -10,10 +10,10 @@
 {% set dark_panel = dark_panel|default(false) %}
 {% set screen = screen_html is defined %}
 {% set logo_grid %}
-    <ul class="grid w-full {{ dark_panel ? 'grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7' : screen ? 'grid-cols-1 gap-2 md:grid-cols-4' : 'grid-cols-2 gap-3 md:grid-cols-4' }}" {% if screen or dark_panel %}aria-label="{{ label }}"{% else %}aria-labelledby="{{ id }}-label"{% endif %}>
+    <ul class="grid w-full {{ dark_panel ? 'grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5' : screen ? 'grid-cols-1 gap-2 md:grid-cols-4' : 'grid-cols-2 gap-3 md:grid-cols-4' }}" {% if screen or dark_panel %}aria-label="{{ label }}"{% else %}aria-labelledby="{{ id }}-label"{% endif %}>
         {% for logo in logos %}
             {% set tile = (screen or logo.src|default(null) ? 'border-border-subtle' : 'border-dashed border-border-strong') ~ ' border bg-surface ' ~ (screen ? 'h-control-xl rounded-md px-2' : 'h-16 rounded-lg px-4 shadow-sm lg:h-24') %}
-            <li class="flex items-center justify-center {{ dark_panel ? 'min-h-16 rounded-lg p-3 text-center md:py-5 ' ~ (logo.src|default(null) ? 'bg-white' : 'border border-navy-700') : tile }}">
+            <li class="flex items-center justify-center {{ dark_panel ? 'h-16 rounded-lg px-3 text-center lg:h-24 ' ~ (logo.src|default(null) ? 'bg-white' : 'border border-navy-700') : tile }}">
                 {% if logo.src|default(null) %}
                     <img class="{{ dark_panel ? 'max-h-8 w-auto' : screen ? 'max-h-8 w-24 object-contain' : {sm: 'h-5 w-auto', md: 'h-6 w-auto', lg: 'h-8 w-auto lg:h-10'}[logo.size|default('md')]|default('h-6') }} max-w-full" src="{{ logo.src }}" alt="{{ logo.name }}" loading="lazy" decoding="async">
                 {% else %}
@@ -24,10 +24,10 @@
     </ul>
 {% endset %}
 {% if dark_panel %}
-<section class="website-container pt-16" id="{{ id }}" aria-labelledby="{{ id }}-title" data-vf-section="integrations">
-    <div class="dark flex flex-col gap-10 rounded-xl bg-navy-900 px-5 py-8 text-white md:p-section-start">
+<section class="website-container pt-section-start pb-4" id="{{ id }}" aria-labelledby="{{ id }}-title" data-vf-section="integrations">
+    <div class="dark flex flex-col gap-8 rounded-xl bg-surface p-6 text-fg md:p-8">
         <div class="max-w-measure">
-            <h2 class="type-t2-article text-balance md:type-t2 lg:type-t1" id="{{ id }}-title">{{ title }}</h2>
+            <h2 class="font-display type-t2-article text-balance md:type-t2" id="{{ id }}-title">{{ title }}</h2>
             <p class="mt-4 type-t4 text-pretty text-fg-secondary">{{ text }}</p>
         </div>
         <div>

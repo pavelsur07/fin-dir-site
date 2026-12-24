@@ -1,8 +1,11 @@
 {#
     Скриншот кабинета с лёгким наклоном. Аргументы: image -- имя файла в /assets/screens/ с версией (без -720/-1440), alt,
+    Для одиночного файла передать src, width и height вместо image.
     class (необязательно) -- позиционирование в родителе. reverse — наклон влево, flat — без наклона, loading — lazy или eager.
 #}
 <picture class="contents">
-    <source type="image/webp" srcset="/assets/screens/{{ image }}-720.webp 720w, /assets/screens/{{ image }}-1440.webp 1440w" sizes="(min-width: 1024px) 560px, 90vw">
-    <img class="aspect-screenshot w-full {{ flat|default(false) ? 'border border-border-subtle' : reverse|default(false) ? '-rotate-2' : 'rotate-2' }} rounded-lg bg-white shadow-lg {{ class|default('') }}" src="/assets/screens/{{ image }}-720.webp" width="720" height="450" loading="{{ loading|default('lazy') }}" decoding="async" alt="{{ alt }}">
+    {% if image is defined %}
+        <source type="image/webp" srcset="/assets/screens/{{ image }}-720.webp 720w, /assets/screens/{{ image }}-1440.webp 1440w" sizes="(min-width: 1024px) 560px, 90vw">
+    {% endif %}
+    <img class="{{ image is defined ? 'aspect-screenshot ' : '' }}w-full {{ flat|default(false) ? 'border border-border-subtle' : reverse|default(false) ? '-rotate-2' : 'rotate-2' }} rounded-lg bg-white shadow-lg {{ class|default('') }}" src="{{ src ?? ('/assets/screens/' ~ image ~ '-720.webp') }}" width="{{ width|default(720) }}" height="{{ height|default(450) }}" loading="{{ loading|default('lazy') }}" decoding="async" alt="{{ alt }}">
 </picture>

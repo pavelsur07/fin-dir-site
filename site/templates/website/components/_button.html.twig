@@ -1,6 +1,6 @@
 {#
     Кнопка или ссылка-кнопка.
-    Аргументы: label, href | type, variant ('primary' | 'secondary' | 'inverse'), size ('lg' | 'md' | 'md_tight' | 'xl'),
+    Аргументы: label, href | type, variant ('primary' | 'secondary' | 'inverse'), size ('lg' | 'md' | 'md_tight' | 'xl' | 'xl_tight'),
     arrow (true -- стрелка → после текста), icon (необязательно) -- иконка components/_icon перед текстом, class, full_mobile, id, aria_label,
     attrs -- дополнительные атрибуты {имя: значение} (data-… хуки JS).
     inverse -- белая кнопка главного действия на цветной карточке (bg-accent-fill или тёмной); в .dark акцент светлый,
@@ -18,6 +18,7 @@
     md: 'min-h-11 px-5 type-t6',
     md_tight: 'min-h-11 px-5 type-t6',
     xl: 'min-h-control-lg px-6 type-t5',
+    xl_tight: 'min-h-control-lg px-3 type-t5',
 } %}
 {% set classes = 'inline-flex items-center justify-center gap-2 rounded-md font-semibold no-underline transition-colors duration-fast motion-reduce:transition-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50 ' ~ sizes[size|default('lg')]|default(sizes.lg) ~ ' ' ~ variants[variant]|default(variants.secondary) %}
 {% if class|default(null) %}{% set classes = classes ~ ' ' ~ class %}{% endif %}
