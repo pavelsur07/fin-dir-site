@@ -8,7 +8,7 @@
 #}
 {% set avatars %}
     <span class="flex" aria-hidden="true">
-        {% for person in people %}
+        {% for person in people|default([]) %}
             <span class="overflow-hidden rounded-full border-2 border-surface bg-surface-muted {{ cards|default(null) ? 'size-control-lg not-first:-ml-2' : 'size-control-touch not-first:-ml-3' }}">
                 {% include 'website/components/_portrait.html.twig' with {
                     src: person.photo,
@@ -22,16 +22,22 @@
     </span>
 {% endset %}
 {% if inline|default(false) %}
-<section class="website-container flex flex-wrap items-center justify-between gap-4 border-b border-border-subtle pt-8 pb-10" aria-label="Коротко о нас" data-vf-section="trust-strip">
-    <p class="type-t4 text-fg-secondary">
+<section class="website-container flex flex-wrap items-center justify-between border-border-subtle {{ team is defined ? 'gap-4 border-b pt-8 pb-10' : 'gap-3 border-y py-5' }}" aria-label="Коротко о нас" data-vf-section="trust-strip">
+    {% if team is defined %}
+        <p class="type-t4 text-fg-secondary">
+            {% for fact in facts %}
+                {% if not loop.first %} · {% endif %}<strong class="text-fg">{{ fact.value }}</strong> {{ fact.text }}
+            {% endfor %}
+        </p>
+        <a class="flex items-center gap-3 rounded-xs type-t6 font-semibold text-accent hover:underline focus-visible:shadow-focus" href="{{ team.href }}">
+            {{ avatars }}
+            {{ team.link_label }}
+        </a>
+    {% else %}
         {% for fact in facts %}
-            {% if not loop.first %} · {% endif %}<strong class="text-fg">{{ fact.value }}</strong> {{ fact.text }}
+            <p class="type-t4 text-fg-secondary"><strong class="text-fg">{{ fact.value }}</strong> {{ fact.text }}</p>
         {% endfor %}
-    </p>
-    <a class="flex items-center gap-3 rounded-xs type-t6 font-semibold text-accent hover:underline focus-visible:shadow-focus" href="{{ team.href }}">
-        {{ avatars }}
-        {{ team.link_label }}
-    </a>
+    {% endif %}
 </section>
 {% elseif cards|default(null) %}
 <section class="bg-surface" aria-label="Почему нам можно доверять" data-vf-section="trust-strip">

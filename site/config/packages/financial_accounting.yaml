@@ -1,0 +1,58 @@
+parameters:
+  vf_service_register_url: 'https://app.vashfindir.ru/register'
+  vf_service_storage_confirmed: false
+  vf_service_pricing:
+    show_addons: false
+    plans:
+      start:
+        name: Старт
+        price: 4970
+        caption: Видеть деньги и прибыль в одном месте
+        requests: 2500
+      base:
+        name: База
+        price: 14970
+        caption: Планировать деньги и не попадать в кассовый разрыв
+        requests: 50000
+        featured: true
+      professional:
+        name: Профессионал
+        price: 23750
+        caption: Собрать данные из 1С и маркетплейсов
+        requests: 200000
+    # Минимальный тариф для каждой возможности. Следующие тарифы включают предыдущие.
+    features:
+      - { from: start, label: 'Учёт денег и ДДС', confirmed: true }
+      - { from: start, label: 'Автоматизация ДДС', confirmed: true }
+      - { from: start, label: 'ОПиУ', confirmed: true }
+      - { from: start, label: 'Автоматизация ОПиУ', confirmed: true }
+      - { from: start, label: 'Проекты и направления бизнеса', confirmed: true }
+      - { from: start, label: 'Доступ по API, до {requests} запросов в месяц', confirmed: false }
+      - { from: base, label: 'Учёт НДС', confirmed: false }
+      - { from: base, label: 'Баланс', confirmed: true }
+      - { from: base, label: 'Бюджеты: БДР и БДДС', confirmed: true }
+      - { from: base, label: 'Платёжный календарь', confirmed: true }
+      - { from: professional, label: 'Интеграции с 1С', confirmed: true }
+      - { from: professional, label: 'Маркетплейсы', confirmed: true }
+      - { from: professional, label: 'PRO-показатели', confirmed: false, extra: true }
+      - { from: professional, label: 'Настройка прав доступа', confirmed: true, extra: true }
+      - { from: professional, label: 'Сделки', confirmed: false, extra: true }
+  vf_service_faq:
+    integrations:
+      question: Какие банки и системы подключаются?
+      answer: СберБизнес, Т-Банк, Альфа-Банк, Точка, 1С, Битрикс24, Ozon, Wildberries и МойСклад. Остальное загружаем выгрузкой. Полный список уточним на демонстрации.
+    director:
+      question: Можно пользоваться сервисом без финансового директора?
+      answer: Да. Мы настроим учёт и покажем, как работать. Финдир подключается, когда нужны регулярные разборы и решения по цифрам.
+    accounting:
+      question: Нужно ли менять бухгалтерию?
+      answer: Нет. Сервис берёт данные из 1С и банков, бухгалтерия продолжает работать как раньше.
+    storage:
+      question: Где хранятся данные?
+      answer: На серверах в России. Доступ — по ролям, которые задаёт собственник.
+    trial:
+      question: Что будет после 14 дней?
+      answer: 'Останется просмотр: ваши данные и отчёты будут открыты, но добавлять и менять ничего не получится. Чтобы продолжить работу, выберите тариф.'
+    price:
+      question: Сколько стоит?
+      answer: 'Тарифы — от {min} до {max} ₽ в месяц: {names}. Подходящий подскажем на демонстрации.'

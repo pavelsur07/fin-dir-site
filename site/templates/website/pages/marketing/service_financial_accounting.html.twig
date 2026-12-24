@@ -1,18 +1,143 @@
 {% extends 'website/layouts/page.html.twig' %}
 
-{% block title %}Сервис финансового учета — Ваш Финдир{% endblock %}
-{% block description %}Доходы, расходы и движение денег в одном месте — для понятного финансового учёта и контроля бизнеса.{% endblock %}
-{# Базовая страница услуги: закрыта от индексации до наполнения. #}
-{% block robots %}noindex, follow{% endblock %}
-{% block lead_modal %}{% include 'website/sections/_lead_modal.html.twig' with {facts: vf_trust_facts.overview} only %}{% endblock %}
-
+{% set service_name = 'Финансовый сервис' %}
+{% block title %}Программа финансового и управленческого учета бизнеса - Ваш Финдир{% endblock %}
+{% block description %}Онлайн-сервис управленческого учёта: данные из банков, 1С и маркетплейсов, отчёты ДДС, ОПиУ и баланс, платёжный календарь. 14 дней бесплатно.{% endblock %}
 {% block active_navigation %}services{% endblock %}
+{% block main_class %}bg-surface{% endblock %}
+{% block lead_modal %}{% include 'website/sections/_lead_modal.html.twig' with {facts: vf_trust_facts.overview} only %}{% endblock %}
+{% block javascripts %}
+    {{ parent() }}
+    <script src="/assets/website/tabs.js?v={{ vf_asset_version }}" defer></script>
+{% endblock %}
+
+{% block json_ld %}
+    {{ parent() }}
+    {% include 'website/components/_json_ld.html.twig' with {
+        schema: [
+            {
+                '@context': 'https://schema.org',
+                '@type': 'Service',
+                name: service_name,
+                serviceType: 'Сервис управленческого учёта',
+                provider: {'@id': vf_site_url ~ '/#organization'},
+                areaServed: 'RU',
+                url: vf_site_url ~ path('service_financial_accounting'),
+                description: block('description'),
+            },
+            {
+                '@context': 'https://schema.org',
+                '@type': 'FAQPage',
+                mainEntity: faq|map(item => {
+                    '@type': 'Question', name: item.question,
+                    acceptedAnswer: {'@type': 'Answer', text: item.answer},
+                }),
+            },
+        ],
+    } only %}
+{% endblock %}
 
 {% block body %}
-    {% include 'website/components/page-header.html.twig' with {
-        crumbs: [{label: 'Главная', url: '/'}, {label: 'Услуги', url: path('app_services_index')}, {label: 'Сервис финансового учета'}],
-        title: 'Сервис финансового учета',
-        lead: 'Доходы, расходы и движение денег в одном месте — для понятного финансового учёта и контроля бизнеса.',
-        tone: 'muted',
+    {% set modal = {'data-vf-lead-modal-open': ''} %}
+    {% set forecast %}
+        {% include 'website/components/_screen.html.twig' with {
+            image: 'forecast-balance-v1', alt: 'Прогноз остатка денег по неделям', flat: true, loading: 'eager',
+        } only %}
+    {% endset %}
+    {% include 'website/sections/_service_hero.html.twig' with {
+        crumbs: [{label: 'Главная', url: '/'}, {label: 'Услуги', url: '/services'}, {label: service_name}],
+        badge: 'Онлайн',
+        title: service_name,
+        lead: 'ДДС, ОПиУ и баланс собираются из банков, 1С и маркетплейсов. Видно, где бизнес зарабатывает и когда не хватит денег.',
+        buttons: [
+            {label: 'Попробовать 14 дней бесплатно', href: register_url, size: 'xl', arrow: true},
+            {label: 'Показать сервис', href: '#lead-form', attrs: modal, variant: 'secondary', size: 'xl'},
+        ],
+        demo_note: 'Демонстрация на ваших данных — 40 минут, бесплатно',
+        aside_html: forecast,
+    } only %}
+    {% set clients = vf_trust_facts.overview.1 %}
+    {% include 'website/sections/_trust_strip.html.twig' with {
+        inline: true,
+        facts: [
+            {value: clients.value ~ ' ' ~ clients.value_suffix, text: clients.text ~ ' ' ~ vf_trust_facts.overview.0.value|lower},
+            {value: vf_finmodel_count ~ '+ финансовых моделей', text: 'для собственников'},
+        ],
+    } only %}
+    {% include 'website/sections/_service_cards.html.twig' with {
+        id: 'benefits', title: 'Что меняется, когда учёт в сервисе', tone: 'numbered', columns: 4,
+        cards: [
+            {title: 'Отчёты без ручного сведения', text: 'Выписки из банков и данные 1С подтягиваются сами, операции разносятся по правилам.'},
+            {title: 'Кассовый разрыв виден заранее', text: 'Платёжный календарь показывает остаток денег на недели вперёд.'},
+            {title: 'Прибыль по направлениям', text: 'Видно, какие товары, проекты и каналы зарабатывают, а какие съедают деньги.'},
+            {title: 'Решения раз в неделю', text: 'Деньги и маржа — каждую неделю, полный набор отчётов — раз в месяц.'},
+        ],
+    } only %}
+    {% include 'website/sections/_integrations.html.twig' with {
+        id: 'integrations', dark_panel: true, title: 'Данные приходят сами',
+        text: 'Подключаем банки, 1С, маркетплейсы и CRM. Наличные и операции без интеграции загружаются файлом. Правила сами разносят операции по статьям — руками остаётся проверить спорные.',
+        label: 'Банки и системы',
+        logos: [
+            {name: 'СберБизнес', src: '/assets/integrations/sber-business.svg'},
+            {name: 'Т-Банк', src: '/assets/integrations/t-bank.svg'},
+            {name: 'Альфа-Банк', src: '/assets/integrations/alfa-bank.svg'},
+            {name: 'Точка', src: '/assets/integrations/tochka.svg'},
+            {name: '1С', src: '/assets/integrations/1c.svg'},
+            {name: 'Битрикс24', src: '/assets/integrations/bitrix24.svg'},
+            {name: 'Ozon'}, {name: 'Wildberries'}, {name: 'МойСклад'}, {name: 'Касса и наличные'},
+        ],
+        tariff_note: '1С и маркетплейсы — в тарифе ' ~ professional_name,
+        note: 'Нет вашего банка или системы — подключим через выгрузку. Список интеграций уточним на демонстрации.',
+    } only %}
+    {% include 'website/sections/_service_reports.html.twig' with {
+        id: 'reports', title: 'Три главных отчёта и прибыль по направлениям',
+        text: 'Отчёты связаны между собой: изменилась операция — пересчитались прибыль, деньги и баланс.',
+        reports: [
+            {short: 'ОПиУ', image: 'profit-by-segment-v1', alt: 'ОПиУ: прибыль по направлениям',
+                title: 'Где бизнес зарабатывает',
+                text: 'Выручка, себестоимость и маржа по товарам, проектам, каналам и площадкам. Видно, что развивать, а от чего отказаться.',
+                points: ['Вложенные статьи доходов и расходов', 'Сравнение периодов', 'Расшифровка до операции']},
+            {short: 'ДДС', image: 'payment-calendar-v1', alt: 'ДДС: поступления и платежи по статьям и месяцам',
+                title: 'Куда уходят деньги',
+                text: 'Поступления и платежи по статьям и месяцам. Видно, откуда приходят деньги, на что они уходят и какой остаток на конец месяца.'},
+        ],
+    } only %}
+    {% include 'website/sections/_service_access.html.twig' with {
+        id: 'calendar', title: 'Платёжный календарь и прогноз денег',
+        description: 'Плановые поступления и платежи на недели вперёд. Сервис показывает, в какой день остаток уйдёт в минус, — есть время перенести платёж или договориться об отсрочке.',
+        items: ['Остаток денег по дням и неделям', 'План-факт по поступлениям и платежам', 'Бюджет движения денег и бюджет прибыли'],
+        screen: null,
+    } only %}
+    {% include 'website/sections/_service_access.html.twig' with {
+        id: 'access', title: storage_confirmed ? 'Доступ для команды, данные в России' : 'Доступ для команды',
+        description: 'Собственник видит всё, бухгалтер вносит операции, руководитель направления — только свои цифры.',
+        items: ['Роли и права доступа для каждого сотрудника', storage_confirmed ? 'Данные хранятся на серверах в России' : null, 'Вход в личный кабинет из браузера']|filter(item => item),
+        screen_first: true,
+        screen: {src: '/assets/screens/service-access-v1.webp', alt: 'Настройка доступов', width: 1087, height: 965},
+        note: 'Настройка прав — в тарифе ' ~ professional_name,
+    } only %}
+    {% include 'website/sections/_service_setup.html.twig' with {
+        badge: 'Сервис + финансовый директор', title: 'Настроим учёт за вас',
+        text: 'Подключим банки, Ozon и Wildberries, загрузим безналичные и наличные платежи, создадим правила автоматического разнесения операций. Финансовый директор каждую неделю разбирает с вами цифры.',
+        steps: ['Демонстрация и разбор текущей отчётности', 'Подключение интеграций и структура статей', 'Первый ДДС и платёжный календарь', 'Регулярные отчёты и встречи с финдиром'],
+        buttons: [
+            {label: 'Обсудить настройку', href: '#lead-form', attrs: modal, variant: 'primary'},
+            {label: 'Финдир на аутсорсинге', href: path('service_financial_director'), variant: 'secondary'},
+        ],
+        person: vf_team.people.2,
+    } only %}
+    <twig:ClientCase:LatestResults id="service-cases" title="Результаты клиентов" />
+    {% include 'website/sections/_service_pricing.html.twig' with {
+        title: 'Стоимость сервиса', text: '14 дней бесплатно с полным доступом, тариф выберете потом.',
+        plans: plans, register_url: register_url,
+    } only %}
+    {% include 'website/sections/_faq_split.html.twig' with {
+        id: 'service-faq', title: 'Вопросы и ответы', items: faq, divided: true,
+    } only %}
+    {% include 'website/sections/_lead_form.html.twig' with {
+        id: 'lead-form', form: 'consultation', variant: 'panel', plain: true, with_task: false,
+        title: 'Покажем сервис на ваших данных',
+        text: '40 минут онлайн: подключим выписку, покажем ДДС и платёжный календарь вашего бизнеса и ответим на вопросы.',
+        action_label: 'Записаться на демонстрацию',
     } only %}
 {% endblock %}

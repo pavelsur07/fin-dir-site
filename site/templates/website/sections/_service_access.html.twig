@@ -1,3 +1,19 @@
+{# Вариант с описанием и списком возможностей. Без экрана текст занимает одну колонку. #}
+{% if description is defined %}
+<section class="website-container flex flex-col gap-8 pt-16 lg:flex-row lg:items-center lg:gap-section-start" aria-labelledby="{{ id }}-title">
+    {% if screen|default(null) %}
+        <div class="order-last lg:w-11/20 lg:shrink-0 {{ screen_first|default(false) ? 'lg:order-first' : '' }}">
+            <img class="w-full rounded-lg border border-border-subtle shadow-lg" src="{{ screen.src }}" alt="{{ screen.alt }}" width="{{ screen.width }}" height="{{ screen.height }}" loading="lazy" decoding="async">
+        </div>
+    {% endif %}
+    <div class="flex flex-col gap-4">
+        <h2 class="type-t2-article text-balance md:type-t2 lg:type-t1" id="{{ id }}-title">{{ title }}</h2>
+        <p class="max-w-measure type-t4 text-pretty text-fg-secondary">{{ description }}</p>
+        {% include 'website/components/_service_points.html.twig' with {points: items} only %}
+        {% if note|default(null) %}<p class="type-t6 text-fg-secondary">{{ note }}</p>{% endif %}
+    </div>
+</section>
+{% else %}
 {# Доступ к кабинету. Вход: title, screen (URL экрана входа), items [{title, text}]. #}
 <section class="website-container pt-section-start pb-4" aria-labelledby="service-access">
     <h2 class="mb-8 font-display type-t2-article md:type-t2" id="service-access">{{ title }}</h2>
@@ -18,3 +34,4 @@
         </ol>
     </div>
 </section>
+{% endif %}

@@ -75,6 +75,13 @@ services:
     class: Symfony\Component\HttpClient\NoPrivateNetworkHttpClient
     arguments: ['@bitrix24.http_client.inner']
 
+  App\Website\Query\FinancialAccountingPageQuery:
+    arguments:
+      $pricing: '%vf_service_pricing%'
+      $faq: '%vf_service_faq%'
+      $storageConfirmed: '%vf_service_storage_confirmed%'
+      $registerUrl: '%vf_service_register_url%'
+
 when@test:
   parameters:
     # Тесты не пишут в public: файлы обложек уходят во временный каталог var.
