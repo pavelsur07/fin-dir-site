@@ -3,7 +3,7 @@
     Аргументы: people [{name, photo, photo_webp}] -- фото команды для аватаров, team {text, link_label, href}.
     cards (необязательно) -- три карточки главной (глобал vf_trust_cards): industries {title, items}, ai {badge, title_sr_prefix, title, text},
     team {title, text, link_label}; team.href берётся из аргумента team. Без cards -- строка facts [{value, value_suffix?, text, note?}] и команда.
-    inline — строка фактов с аватарами и ссылкой team без пояснения.
+    inline — строка фактов. Если передан team, рядом выводятся аватары и ссылка.
     Пробелы внутри чисел и единиц -- неразрывные (U+00A0).
 #}
 {% set avatars %}
@@ -22,21 +22,17 @@
     </span>
 {% endset %}
 {% if inline|default(false) %}
-<section class="website-container flex flex-wrap items-center justify-between border-border-subtle {{ team is defined ? 'gap-4 border-b pt-8 pb-10' : 'gap-3 border-y py-5' }}" aria-label="Коротко о нас" data-vf-section="trust-strip">
+<section class="website-container flex flex-wrap items-center justify-between gap-4 border-b border-border-subtle pt-8 pb-10" aria-label="Коротко о нас" data-vf-section="trust-strip">
+    <p class="type-t4 text-fg-secondary">
+        {% for fact in facts %}
+            {% if not loop.first %} · {% endif %}<strong class="text-fg">{{ fact.value }}</strong> {{ fact.text }}
+        {% endfor %}
+    </p>
     {% if team is defined %}
-        <p class="type-t4 text-fg-secondary">
-            {% for fact in facts %}
-                {% if not loop.first %} · {% endif %}<strong class="text-fg">{{ fact.value }}</strong> {{ fact.text }}
-            {% endfor %}
-        </p>
         <a class="flex items-center gap-3 rounded-xs type-t6 font-semibold text-accent hover:underline focus-visible:shadow-focus" href="{{ team.href }}">
             {{ avatars }}
             {{ team.link_label }}
         </a>
-    {% else %}
-        {% for fact in facts %}
-            <p class="type-t4 text-fg-secondary"><strong class="text-fg">{{ fact.value }}</strong> {{ fact.text }}</p>
-        {% endfor %}
     {% endif %}
 </section>
 {% elseif cards|default(null) %}

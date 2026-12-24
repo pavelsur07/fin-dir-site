@@ -1,16 +1,14 @@
 {#
     Hero страницы услуги: крошки, бейдж, H1, лид, кнопки, строка доверия, справа произвольная карточка.
-    Аргументы: crumbs, badge, title, lead, buttons [{label, href, variant}], trust [{value, text}], aside_html (необязательно, готовая разметка).
+    Аргументы: crumbs, badge или status, title, lead, buttons [{label, href, variant}], trust [{value, text}] или note, aside_html (необязательно, готовая разметка).
     Вариант с фото: accent (вторая строка), points [{title, text}] вместо badge и lead, trust из vf_trust_facts.overview.
 #}
-{# online — первый экран сервиса с демонстрацией вместо списка фактов. #}
-{% set online = demo_note is defined %}
 {% set panel = points is defined %}
-<section class="text-fg {{ panel or online ? '' : 'overflow-hidden border-b border-border-subtle bg-surface-muted' }}" aria-labelledby="service-hero-title">
-    <div class="website-container website-hero flex flex-col {{ online ? 'gap-10 pb-section-start' : panel ? 'gap-4' : 'gap-8 pb-section-end' }}">
-        {% include 'website/components/_breadcrumbs.html.twig' with {crumbs: crumbs, full: panel or online} only %}
-        <div class="{{ online ? 'flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-12' : panel ? 'flex flex-col overflow-hidden rounded-xl border border-border bg-surface-muted lg:flex-row' : 'grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-12' }}">
-            <div class="flex flex-col items-start gap-6 {{ online ? 'w-full lg:w-4/9 lg:shrink-0' : panel ? 'relative z-10 px-4 pt-8 pb-1 md:px-8 lg:w-21/40 lg:pt-16 lg:pr-0 lg:pb-section-start xl:pl-section-start' : '' }}">
+<section class="text-fg {{ panel ? '' : 'overflow-hidden border-b border-border-subtle bg-surface-muted' }}" aria-labelledby="service-hero-title">
+    <div class="website-container website-hero flex flex-col {{ panel ? 'gap-4' : 'gap-8 pb-section-end' }}">
+        {% include 'website/components/_breadcrumbs.html.twig' with {crumbs: crumbs, full: panel or status is defined} only %}
+        <div class="{{ panel ? 'flex flex-col overflow-hidden rounded-xl border border-border bg-surface-muted lg:flex-row' : 'grid grid-cols-1 items-center gap-8 lg:grid-cols-2 lg:gap-12' }}">
+            <div class="flex flex-col items-start gap-6 {{ panel ? 'relative z-10 px-4 pt-8 pb-1 md:px-8 lg:w-21/40 lg:pt-16 lg:pr-0 lg:pb-section-start xl:pl-section-start' : '' }}">
                 {% if panel %}
                     <h1 class="font-display text-hero-fluid font-extrabold tracking-tight md:type-t1 lg:type-t2 xl:type-t1" id="service-hero-title">
                         {{ title }} <span class="block text-accent">{{ accent }}</span>
@@ -23,18 +21,16 @@
                             </li>
                         {% endfor %}
                     </ul>
-                {% elseif online %}
-                    <span class="inline-flex min-h-8 items-center gap-2 rounded-full bg-success-bg px-4 type-t6 font-semibold text-success">
-                        <span class="size-2 rounded-full bg-current" aria-hidden="true"></span>{{ badge }}
-                    </span>
-                    <h1 class="type-t2 text-balance md:type-t1" id="service-hero-title">{{ title }}</h1>
-                    <p class="text-t3 text-pretty text-fg-secondary">{{ lead }}</p>
                 {% else %}
-                    <span class="rounded-full border border-border-subtle bg-surface px-3 py-1 type-t7 font-medium text-fg-secondary">{{ badge }}</span>
+                    {% if status is defined %}
+                        {% include 'website/components/_status_badge.html.twig' with {label: status} only %}
+                    {% else %}
+                        <span class="rounded-full border border-border-subtle bg-surface px-3 py-1 type-t7 font-medium text-fg-secondary">{{ badge }}</span>
+                    {% endif %}
                     <h1 class="type-t2 text-fg md:type-t1" id="service-hero-title">{{ title }}</h1>
                     <p class="max-w-lead type-t4 text-fg-secondary">{{ lead }}</p>
                 {% endif %}
-                <div class="flex w-full flex-col gap-3 md:w-auto md:flex-row{{ online ? ' md:flex-wrap' : '' }}">
+                <div class="flex w-full flex-col gap-3 md:w-auto md:flex-row md:flex-wrap">
                     {% for button in buttons %}
                         {% include 'website/components/_button.html.twig' with {
                             label: button.label,
@@ -42,14 +38,14 @@
                             attrs: button.attrs|default({}),
                             variant: button.variant|default('primary'),
                             size: button.size|default('lg'), arrow: button.arrow|default(false), full_mobile: true,
-                            class: online ? 'text-center max-md:px-3' : panel ? 'text-center max-md:type-t6 max-md:font-semibold max-md:px-2' : '',
+                            class: panel ? 'text-center max-md:type-t6 max-md:font-semibold max-md:px-2' : 'text-center',
                         } only %}
                     {% endfor %}
                 </div>
-                {% if online %}
-                    <p class="type-t6 text-fg-secondary">{{ demo_note }}</p>
-                {% elseif panel %}
+                {% if panel %}
                     <p class="-mt-2 type-t6 text-fg-secondary"><strong class="text-fg">{{ trust[1].value }} {{ trust[1].value_suffix }}</strong> {{ trust[1].text }} {{ trust[0].value|lower }}</p>
+                {% elseif note is defined %}
+                    <p class="type-t6 text-fg-secondary">{{ note }}</p>
                 {% else %}
                     <ul class="grid w-full grid-cols-1 gap-4 border-t border-border pt-6 md:grid-cols-3">
                         {% for fact in trust %}
@@ -62,7 +58,7 @@
                 {% endif %}
             </div>
             {% if aside_html|default(null) %}
-                <div{% if online %} class="min-w-0 w-full"{% elseif panel %} class="relative overflow-hidden aspect-1/1 lg:overflow-visible md:aspect-8/5 lg:aspect-auto lg:w-19/40"{% endif %}>{{ aside_html }}</div>
+                <div{% if panel %} class="relative overflow-hidden aspect-1/1 lg:overflow-visible md:aspect-8/5 lg:aspect-auto lg:w-19/40"{% endif %}>{{ aside_html }}</div>
             {% endif %}
         </div>
     </div>

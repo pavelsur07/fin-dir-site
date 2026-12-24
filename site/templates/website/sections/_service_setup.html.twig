@@ -1,8 +1,8 @@
-<section class="website-container pt-16" aria-labelledby="setup-title">
+<section class="website-container pt-section-start pb-4" aria-labelledby="setup-title">
     <div class="grid items-center gap-10 rounded-xl bg-cobalt-50 px-5 py-8 md:p-section-start lg:grid-cols-12">
         <div class="flex flex-col gap-4 lg:col-span-7">
             <span class="type-t6 font-bold text-accent uppercase">{{ badge }}</span>
-            <h2 class="type-t2-article text-balance md:type-t2 lg:type-t1" id="setup-title">{{ title }}</h2>
+            <h2 class="font-display type-t2-article text-balance text-fg md:type-t2" id="setup-title">{{ title }}</h2>
             <p class="type-t4 text-pretty text-fg-secondary">{{ text }}</p>
             <ol class="mt-1 flex flex-col gap-3 type-t5">
                 {% for step in steps %}
@@ -13,7 +13,7 @@
                 {% for button in buttons %}
                     {% include 'website/components/_button.html.twig' with {
                         label: button.label, href: button.href, variant: button.variant, attrs: button.attrs|default({}),
-                        arrow: loop.first, size: 'xl', class: 'text-center max-md:px-3',
+                        arrow: loop.first, size: 'xl', class: 'text-center',
                     } only %}
                 {% endfor %}
             </div>
@@ -21,7 +21,7 @@
         <figure class="flex flex-col items-center gap-4 text-center lg:col-span-5">
             {% include 'website/components/_portrait.html.twig' with {
                 src: person.photo, webp_base: person.photo_webp, alt: person.name, sizes: '300px',
-                class: 'aspect-4/5 w-full max-w-hero-title lg:w-2/3 rounded-xl bg-white object-cover object-top',
+                class: 'aspect-4/5 w-full max-w-hero-title rounded-xl bg-white object-cover object-top',
             } only %}
             <figcaption class="type-t6 text-fg-secondary"><strong class="text-fg">{{ person.name }}</strong>, {{ person.role|lower }}</figcaption>
         </figure>

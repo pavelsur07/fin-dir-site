@@ -1,22 +1,16 @@
-<section class="website-container flex flex-col gap-8 pt-16" aria-labelledby="{{ id }}-title" data-vf-tabs>
+<section class="website-container flex flex-col gap-8 pt-section-start pb-4" aria-labelledby="{{ id }}-title" data-vf-tabs>
     <div class="max-w-measure">
-        <h2 class="type-t2-article text-balance md:type-t2 lg:type-t1" id="{{ id }}-title">{{ title }}</h2>
+        <h2 class="font-display type-t2-article text-balance text-fg md:type-t2" id="{{ id }}-title">{{ title }}</h2>
         <p class="mt-4 type-t4 text-pretty text-fg-secondary">{{ text }}</p>
     </div>
-    {% include 'website/components/_tab_list.html.twig' with {id: id, label: 'Отчёты', tabs: reports, pills: true} only %}
+    {% include 'website/components/_tab_list.html.twig' with {id: id, label: 'Отчёты', tabs: reports} only %}
     <div class="grid grid-cols-1 gap-8" data-vf-tabpanels>
         {% for report in reports %}
-            <div class="flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-section-start" role="tabpanel" id="{{ id }}-panel-{{ loop.index }}" aria-labelledby="{{ id }}-tab-{{ loop.index }}" tabindex="0">
-                <div class="order-last lg:order-first lg:w-11/20 lg:shrink-0">
-                    {% include 'website/components/_screen.html.twig' with {image: report.image, alt: report.alt, flat: true} only %}
-                </div>
-                <div class="flex flex-col gap-4">
-                    <h3 class="type-t-code">{{ report.title }}</h3>
-                    <p class="type-t4 text-pretty text-fg-secondary">{{ report.text }}</p>
-                    {% if report.points|default([]) %}
-                        {% include 'website/components/_service_points.html.twig' with {points: report.points} only %}
-                    {% endif %}
-                </div>
+            <div role="tabpanel" id="{{ id }}-panel-{{ loop.index }}" aria-labelledby="{{ id }}-tab-{{ loop.index }}" tabindex="0">
+                {% include 'website/components/_service_feature.html.twig' with {
+                    title: report.title, text: report.text, points: report.points|default([]),
+                    screen: {image: report.image, alt: report.alt}, screen_first: true,
+                } only %}
             </div>
         {% endfor %}
     </div>

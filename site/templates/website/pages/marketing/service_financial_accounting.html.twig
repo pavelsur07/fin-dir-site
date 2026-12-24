@@ -45,15 +45,15 @@
         } only %}
     {% endset %}
     {% include 'website/sections/_service_hero.html.twig' with {
-        crumbs: [{label: 'Главная', url: '/'}, {label: 'Услуги', url: '/services'}, {label: service_name}],
-        badge: 'Онлайн',
+        crumbs: [{label: 'Главная', url: '/'}, {label: 'Услуги', url: path('app_services_index')}, {label: service_name}],
+        status: 'Онлайн',
         title: service_name,
         lead: 'ДДС, ОПиУ и баланс собираются из банков, 1С и маркетплейсов. Видно, где бизнес зарабатывает и когда не хватит денег.',
         buttons: [
             {label: 'Попробовать 14 дней бесплатно', href: register_url, size: 'xl', arrow: true},
             {label: 'Показать сервис', href: '#lead-form', attrs: modal, variant: 'secondary', size: 'xl'},
         ],
-        demo_note: 'Демонстрация на ваших данных — 40 минут, бесплатно',
+        note: 'Демонстрация на ваших данных — 40 минут, бесплатно',
         aside_html: forecast,
     } only %}
     {% set clients = vf_trust_facts.overview.1 %}
@@ -135,7 +135,7 @@
         id: 'service-faq', title: 'Вопросы и ответы', items: faq,
     } only %}
     {% include 'website/sections/_lead_form.html.twig' with {
-        id: 'lead-form', form: 'consultation', variant: 'panel', plain: true, with_task: false,
+        id: 'lead-form', form: 'consultation', variant: 'panel', with_task: false,
         title: 'Покажем сервис на ваших данных',
         text: '40 минут онлайн: подключим выписку, покажем ДДС и платёжный календарь вашего бизнеса и ответим на вопросы.',
         action_label: 'Записаться на демонстрацию',
