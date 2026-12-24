@@ -11,33 +11,6 @@ final class FinancialModelServicePageTest extends WebTestCase
 {
     private const string PATH = '/services/finansovaya-model-ot-professionala';
 
-    /** @return iterable<string, array{string, string}> */
-    public static function stubPages(): iterable
-    {
-        yield 'financial accounting' => ['/services/finansovyy-uchet', 'Сервис финансового учета'];
-    }
-
-    #[DataProvider('stubPages')]
-    public function testStubPageHasOnlyHeaderAndIsHiddenFromSearch(string $path, string $title): void
-    {
-        $client = static::createClient();
-        $client->request('GET', $path);
-
-        self::assertResponseIsSuccessful();
-        self::assertFalse($client->getResponse()->headers->has('Set-Cookie'));
-        self::assertSelectorCount(1, 'h1');
-        self::assertSelectorTextContains('h1', $title);
-        self::assertSelectorExists('main section p');
-        self::assertTrue($client->getResponse()->isCacheable());
-        self::assertPageTitleSame($title.' — Ваш Финдир');
-        self::assertSelectorExists('link[rel="canonical"][href="https://vashfindir.ru'.$path.'"]');
-        // Без контента: закрыта от индексации, секций и форм нет.
-        self::assertSelectorExists('meta[name="robots"][content="noindex, follow"]');
-        self::assertSelectorCount(1, 'main section');
-        self::assertSelectorNotExists('main form');
-        self::assertSelectorExists('nav[aria-label="Хлебные крошки"] a[href="/services"]');
-    }
-
     public function testPageIsIndexableCacheableAndHasSections(): void
     {
         $client = static::createClient();

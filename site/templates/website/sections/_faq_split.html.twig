@@ -4,11 +4,13 @@
     Аргументы: id (id секции, заголовок -- id ~ '-title'), title, subtitle, items [{question, answer}],
     aside {title, text, cta {label, href}}.
     До md: заголовок, список, карточка (side -- contents, порядок через order); md -- side над списком; с lg -- две колонки, side прилипает.
+    divided — строки с разделителями вместо отдельных карточек.
     aside_first — карточка перед списком и на мобильном.
 #}
-<section class="bg-surface website-section" id="{{ id }}" aria-labelledby="{{ id }}-title" data-vf-section="faq-split">
-    <div class="website-container grid gap-5 md:gap-10 lg:grid-cols-3 lg:gap-16">
-        <div class="contents md:flex md:flex-col md:gap-5 lg:sticky lg:top-sticky lg:self-start">
+{% set divided = divided|default(false) %}
+<section class="bg-surface {{ divided ? 'pt-16' : 'website-section' }}" id="{{ id }}" aria-labelledby="{{ id }}-title" data-vf-section="faq-split">
+    <div class="website-container grid {{ divided ? 'gap-8 lg:grid-cols-12 lg:gap-section-start' : 'gap-5 md:gap-10 lg:grid-cols-3 lg:gap-16' }}">
+        <div class="contents md:flex md:flex-col md:gap-5 lg:sticky lg:top-sticky lg:self-start{{ divided ? ' lg:col-span-5' : '' }}">
             <div class="order-1 flex flex-col gap-5 md:order-none">
                 <h2 class="font-display type-t2-article text-balance text-fg md:type-t2 lg:type-t1" id="{{ id }}-title">{{ title }}</h2>
                 {% if subtitle|default(null) %}<p class="hidden type-t4 text-fg-secondary md:block">{{ subtitle }}</p>{% endif %}
@@ -21,17 +23,17 @@
                 </div>
             {% endif %}
         </div>
-        <ul class="order-2 flex flex-col gap-2 md:order-none lg:col-span-2">
+        <ul class="order-2 flex flex-col md:order-none {{ divided ? 'lg:col-span-7' : 'gap-2 lg:col-span-2' }}">
             {% for item in items %}
                 <li>
-                    <details class="group rounded-lg border border-border-subtle bg-surface transition-colors duration-base open:border-surface-muted open:bg-surface-muted motion-reduce:transition-none" name="{{ id }}"{% if loop.first %} open{% endif %}>
-                        <summary class="flex min-h-control-xl cursor-pointer list-none items-center justify-between gap-4 rounded-lg px-5 py-4 type-t5 font-semibold text-fg focus-visible:shadow-focus md:px-6 md:py-5 md:type-t4 md:font-semibold">
+                    <details class="group border-border-subtle {{ divided ? 'border-b' : 'rounded-lg border' }} bg-surface transition-colors duration-base open:border-surface-muted open:bg-surface-muted motion-reduce:transition-none" name="{{ id }}"{% if loop.first %} open{% endif %}>
+                        <summary class="flex min-h-control-xl cursor-pointer list-none items-center justify-between gap-4 {{ divided ? '' : 'rounded-lg px-5 md:px-6' }} py-4 type-t5 font-semibold text-fg focus-visible:shadow-focus md:py-5 md:type-t4 md:font-semibold">
                             {{ item.question }}
-                            <span class="flex size-icon-lg shrink-0 items-center justify-center rounded-full border border-border-subtle bg-surface text-accent transition-transform duration-base group-open:rotate-45 motion-reduce:transition-none" aria-hidden="true">
+                            <span class="flex size-icon-lg shrink-0 items-center justify-center {{ divided ? '' : 'rounded-full border border-border-subtle bg-surface' }} text-accent transition-transform duration-base group-open:rotate-45 motion-reduce:transition-none" aria-hidden="true">
                                 {% include 'website/components/_icon.html.twig' with {name: 'plus', class: 'size-icon-sm'} only %}
                             </span>
                         </summary>
-                        <p class="max-w-measure px-5 pb-5 type-t5 text-fg-secondary md:px-6">{{ item.answer }}</p>
+                        <p class="max-w-measure pb-5 type-t5 text-fg-secondary{{ divided ? '' : ' px-5 md:px-6' }}">{{ item.answer }}</p>
                     </details>
                 </li>
             {% endfor %}

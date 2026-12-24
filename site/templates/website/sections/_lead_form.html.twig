@@ -5,6 +5,7 @@
     optional: id, text, badge, points [{icon, title, text}], person {name, role, quote, image, alt},
     form_title, action_label, note, variant ('panel' -- светлая панель на bg-surface; badge тогда меткой text-accent;
     'brand' -- синяя карточка главной: текст, фото person.photo_800 на наклонной полосе или портрет person.image_webp, белая карточка формы; subtext -- второй абзац),
+    plain — вариант panel без отдельной карточки вокруг полей.
     with_task (false -- без поля «Коротко о задаче»; по умолчанию true).
     Поля формы -- components/_lead_form_body (общие с окном sections/_lead_modal); вопросы выводятся чипами из LeadFormCatalog.
     Контракт POST /lead (поля, CSRF, data-vf-* хуки) общий для всех вариантов: меняется только оформление.
@@ -15,10 +16,11 @@
 {% set with_contact_type = definition.key == 'excursion' %}
 {% set panel = variant|default('default') == 'panel' %}
 {% set brand = variant|default('default') == 'brand' %}
+{% set plain = panel and plain|default(false) %}
 {% set field_tone = brand ? 'muted' : 'default' %}
 
 {% set lead_form_html %}
-        <form class="{{ brand ? 'flex w-full flex-col gap-4 rounded-xl bg-surface p-6 text-fg' : (panel ? 'order-2 flex w-full max-w-modal-md flex-col gap-5 rounded-lg border border-border bg-surface p-6 md:order-none md:justify-self-end md:p-8' : 'flex flex-col gap-6 order-2 rounded-xl bg-surface p-8 shadow-md md:order-none') }}" method="post" action="{{ path('lead_submit') }}" data-vf-lead-form data-vf-form-key="{{ definition.key }}" aria-labelledby="{{ form_title|default(null) ? section_id ~ '-form-title' : labelled_by }}" novalidate>
+        <form class="{{ plain ? 'order-2 flex w-full flex-col gap-4 md:order-none' : brand ? 'flex w-full flex-col gap-4 rounded-xl bg-surface p-6 text-fg' : (panel ? 'order-2 flex w-full max-w-modal-md flex-col gap-5 rounded-lg border border-border bg-surface p-6 md:order-none md:justify-self-end md:p-8' : 'flex flex-col gap-6 order-2 rounded-xl bg-surface p-8 shadow-md md:order-none') }}" method="post" action="{{ path('lead_submit') }}" data-vf-lead-form data-vf-form-key="{{ definition.key }}" aria-labelledby="{{ form_title|default(null) ? section_id ~ '-form-title' : labelled_by }}" novalidate>
             {% if form_title|default(null) %}<h3 class="type-t3 text-fg" id="{{ section_id }}-form-title">{{ form_title }}</h3>{% endif %}
             {% include 'website/components/_lead_form_body.html.twig' with {
                 id: section_id,
@@ -34,7 +36,7 @@
         </form>
 {% endset %}
 
-<section class="website-section {{ mobile_spacing|default('') }} {{ panel or brand ? 'scroll-mt-16 bg-surface' : 'scroll-mt-16 bg-surface-muted' }}" id="{{ section_id }}" aria-labelledby="{{ labelled_by }}" data-vf-section="lead-form">
+<section class="{{ plain ? 'py-16' : 'website-section' }} {{ mobile_spacing|default('') }} {{ panel or brand ? 'scroll-mt-16 bg-surface' : 'scroll-mt-16 bg-surface-muted' }}" id="{{ section_id }}" aria-labelledby="{{ labelled_by }}" data-vf-section="lead-form">
     {% if brand %}
     {# brand: до md -- текст, фото, форма друг под другом; md -- текст и фото в ряд, форма ниже; с lg -- три колонки 3/3/4. #}
     <div class="website-container">
@@ -75,7 +77,7 @@
         <div class="contents md:flex md:flex-col md:gap-8">
             <div class="order-1 flex flex-col gap-4">
                 {% if badge|default(null) %}<span class="{{ panel ? 'self-start type-t7 font-medium text-accent' : 'self-start whitespace-nowrap rounded-full border border-border-subtle bg-surface px-3 py-1 type-t7 font-medium text-fg-secondary' }}">{{ badge }}</span>{% endif %}
-                <h2 class="font-display font-extrabold type-t2-article text-fg md:type-t2" id="{{ labelled_by }}">{{ title }}</h2>
+                <h2 class="font-display font-extrabold type-t2-article text-fg md:type-t2{{ plain ? ' text-balance lg:type-t1' : '' }}" id="{{ labelled_by }}">{{ title }}</h2>
                 {% if text|default(null) %}<p class="{{ panel ? 'max-w-text type-t4 text-fg-secondary' : 'type-t4 text-fg-secondary' }}">{{ text }}</p>{% endif %}
             </div>
             {% if points|default([]) is not empty %}

@@ -1,0 +1,8 @@
+<ul class="flex flex-col gap-3">
+    {% for point in points %}
+        <li class="flex gap-3 {{ compact|default(false) ? 'type-t5' : 'type-t5 md:type-t4' }}">
+            {% include 'website/components/_icon.html.twig' with {name: 'check', class: 'mt-1 size-icon-sm shrink-0 text-accent'} only %}
+            <span>{{ point }}</span>
+        </li>
+    {% endfor %}
+</ul>

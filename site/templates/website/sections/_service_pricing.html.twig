@@ -1,0 +1,29 @@
+{% set headings = {included: 'Входит:', addons: 'Можно добавить:', extra: 'А также:'} %}
+<section class="website-container pt-8" id="price" aria-labelledby="price-title">
+    <h2 class="type-t2-article md:type-t2 lg:type-t1" id="price-title">{{ title }}</h2>
+    <p class="mt-4 type-t4 text-fg-secondary">{{ text }}</p>
+    <ul class="mt-8 grid gap-6 lg:grid-cols-3">
+        {% for plan in plans %}
+            <li class="flex flex-col gap-5 rounded-xl px-5 py-8 md:p-8 lg:px-5 xl:px-8 {{ plan.featured ? 'border-2 border-accent' : 'border border-border' }}">
+                <div>
+                    <h3 class="type-t3">{{ plan.name }}</h3>
+                    <p class="mt-2 type-t5 text-fg-secondary lg:min-h-control-xl lg:max-xl:min-h-24">{{ plan.caption }}</p>
+                </div>
+                <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <strong class="type-t2 whitespace-nowrap tabular-nums">{{ plan.price }} ₽</strong>
+                    <span class="type-t5 text-fg-secondary">в месяц</span>
+                </p>
+                {% include 'website/components/_button.html.twig' with {
+                    label: 'Попробовать бесплатно', href: register_url, size: 'xl', arrow: plan.featured,
+                    variant: plan.featured ? 'primary' : 'secondary', class: 'px-3 text-center',
+                } only %}
+                {% for key, points in plan.groups %}
+                    <div class="border-t border-border-subtle pt-5">
+                        <h4 class="mb-3 type-t5 font-semibold">{{ headings[key] }}</h4>
+                        {% include 'website/components/_service_points.html.twig' with {points: points, compact: true} only %}
+                    </div>
+                {% endfor %}
+            </li>
+        {% endfor %}
+    </ul>
+</section>
